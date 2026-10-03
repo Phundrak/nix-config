@@ -6,13 +6,9 @@
     ...
   }:
     with lib; let
-      cfg = config.home.desktop.rofi;
       inherit (config.lib.formats.rasi) mkLiteral;
     in {
-      options.home.desktop.rofi = {
-        enable = mkEnableOption "Enable Rofi";
-      };
-      config = mkIf cfg.enable {
+      config = {
         home.packages = with pkgs; [rofi-bluetooth];
         programs.rofi = {
           enable = true;
@@ -20,10 +16,12 @@
             rofi-calc
             rofi-emoji
           ];
-          terminal = "${pkgs.kitty}/bin/kitty";
-          location = "center";
-          modes = ["drun" "emoji" "calc" "combi"];
-          extraConfig.show-icons = true;
+          settings = {
+            terminal = "${pkgs.kitty}/bin/kitty";
+            location = "center";
+            modes = ["drun" "emoji" "calc" "combi"];
+            extraConfig.show-icons = true;
+          };
           theme = {
             "*" = {
               font = "Cascadia Code 14";

@@ -8,15 +8,14 @@
       cfg = config.home.desktop.waybar;
     in {
       options.home.desktop.waybar = {
-        enable = mkEnableOption "Enables waybar.";
         battery = mkEnableOption "Enables battery support.";
         style = mkOption {
           type = types.path;
           example = ./style.css;
         };
       };
-      config.programs.waybar = mkIf cfg.enable {
-        inherit (cfg) enable;
+      config.programs.waybar = {
+        enable = true;
         systemd.enable = true;
         settings = {
           topBar = {

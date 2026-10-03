@@ -1,6 +1,6 @@
 {inputs, ...}: {
   flake-file.inputs.caelestia-shell = {
-    url = "github:caelestia-dots/shell";
+    url = "github:caelestia-dots/shell/v2.5.0";
     inputs.nixpkgs.follows = "nixpkgs";
   };
 
@@ -12,19 +12,36 @@
   }:
     with lib; let
       cfg = config.home.desktop.caelestia;
+      inherit (pkgs.stdenv.hostPlatform) system;
     in {
       imports = [inputs.caelestia-shell.homeManagerModules.default];
 
       options.home.desktop.caelestia = {
-        enable = mkEnableOption "Enables Caelestia Shell";
         idleTimeout = mkOption {
           description = "Idle duration in seconds before locking the session";
           default = 60 * 60; # an hour
           type = types.int;
         };
       };
-      config.programs.caelestia = mkIf cfg.enable {
-        inherit (cfg) enable;
+      config.programs.caelestia = let
+        fixedCli = inputs.caelestia-shell.inputs.caelestia-cli.packages.${system}.default.overrideAttrs (old: {
+          preBuild =
+            (old.preBuild or "")
+            + ''
+              export SETUPTOOLS_SCM_PRETEND_VERSION=1
+            '';
+        });
+      in {
+        enable = true;
+        package = inputs.caelestia-shell.packages.${system}.with-cli.override {
+          hyprland = config.wayland.windowManager.hyprland.package;
+          caelestia-cli = fixedCli;
+        };
+        cli = {
+          enable = true;
+          settings.theme.enableGtk = true;
+          package = fixedCli;
+        };
         systemd = {
           enable = true;
           target = "graphical-session.target";
@@ -68,14 +85,11 @@
           };
           osd.enableMicrophone = true;
           bar = {
-            status = {
-              showAudio = true;
-              showKbLayout = false;
-            };
+            # status = {
+            #   showAudio = true;
+            #   showKbLayout = false;
+            # };
             tray.compact = true;
-          };
-          services = mkIf (config.home.gpuType != null) {
-            inherit (config.home) gpuType;
           };
           session.commands = {
             logout = ["uwsm" "stop"];
@@ -88,10 +102,6 @@
             numLockChanged = false;
             kbLayoutChanged = false;
           };
-        };
-        cli = {
-          enable = true;
-          settings.theme.enableGtk = true;
         };
       };
     };

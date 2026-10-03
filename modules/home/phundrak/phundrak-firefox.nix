@@ -1,7 +1,9 @@
-{
+{config, ...}: let
+  m = config.flake.modules.homeManager;
+in {
   flake.modules.homeManager.phundrak-firefox = {pkgs, ...}: {
-    config.home.desktop.firefox = {
-      enable = true;
+    imports = [m.firefox];
+    home.desktop.firefox = {
       useZen = true;
       tridactyl = {
         enable = true;

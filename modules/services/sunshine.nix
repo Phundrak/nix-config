@@ -6,6 +6,8 @@
   }:
     with lib; let
       cfg = config.mySystem.services.sunshine;
+      swaypkg = config.programs.sway.package;
+      sway = "${swaypkg}/bin/sway";
     in {
       options.mySystem.services.sunshine = {
         enable = mkEnableOption "Enables Sunshine";
@@ -26,8 +28,8 @@
         applications.apps = let
           defaultPrep = [
             {
-              do = "sh -c \"hyprctl -i 0 keyword monitor \\\"DP-2,\${SUNSHINE_CLIENT_WIDTH}x\${SUNSHINE_CLIENT_HEIGHT}@\${SUNSHINE_CLIENT_FPS},0x0,1\\\"\"";
-              undo = "sh -c \"hyprctl -i 0 keyword monitor 'DP-2,2560x1080@60,0x0,1,transform,1'\"";
+              do = "${sway} output DP-2 mode \${SUNSHINE_CLIENT_WIDTH}x\${SUNSHINE_CLIENT_HEIGHT}@\${SUNSHINE_CLIENT_FPS}Hz pos 0 0 scale 1 transform normal";
+              undo = "${sway} output DP-2 mode 2560x1080@60Hz pos 0 0 scale 1 transform 270";
             }
           ];
         in [

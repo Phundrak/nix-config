@@ -34,12 +34,13 @@
         # Media
         ani-cli
         audacity
-        plexamp
-        plex-desktop
+        # plexamp
+        # plex-desktop
         pavucontrol # Volume control
+        readest
 
         # Social
-        vesktop # Discord alternative that works well with wayland
+        discord
         signal-desktop
 
         # Misc
@@ -48,20 +49,13 @@
         qgis
         handy
         libnotify
-        nextcloud-client
-        onlyoffice-desktopeditors
         pumo-system-info
         scrcpy
+        android-tools
+        sshfs
         syncthing
         watchmate
         chatterino7
-
-        # Games
-        atlauncher
-        heroic
-        openmw
-        openttd-jgrpp
-        moonlight-qt
 
         # Gnome stuff
         gnomeExtensions.tray-icons-reloaded
@@ -81,6 +75,7 @@
         wakatime-cli
         zeal
         pandoc
+        sops
 
         ## LSP servers
         bash-language-server

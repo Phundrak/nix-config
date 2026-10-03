@@ -1,9 +1,28 @@
-{
-  flake.modules.homeManager.phundrak-ai = {config, ...}: {
+{config, ...}: let
+  m = config.flake.modules.homeManager;
+in {
+  flake.modules.homeManager.phundrak-ai = {
+    config,
+    pkgs,
+    ...
+  }: {
+    imports = [
+      m.ai
+      m.opencode
+      m.claude
+    ];
     home.dev.ai = {
-      enable = true;
+      mcpServers = {
+        nix.command = "${pkgs.mcp-nixos}/bin/mcp-nixos";
+        devenv = {
+          command = "${pkgs.devenv}/bin/devenv";
+          args = ["mcp"];
+        };
+        context7.command = "${pkgs.context7-mcp}/bin/context7-mcp";
+        markitdown.command = "${pkgs.markitdown-mcp}/bin/markitdown";
+      };
       opencode = {
-        tui = {
+        cli = {
           mouse = true;
           theme = "nord";
           attention = {

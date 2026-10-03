@@ -21,7 +21,6 @@
       };
     in {
       options.home.shell.tmux = with types; {
-        enable = mkEnableOption "Enable tmux";
         bind = mkOption {
           type = attrsOf (listOf keyType);
           default = {};
@@ -43,8 +42,8 @@
           default = "";
         };
       };
-      config.programs.tmux = mkIf cfg.enable {
-        inherit (cfg) enable;
+      config.programs.tmux = {
+        enable = true;
         baseIndex = 1;
         clock24 = true;
         customPaneNavigationAndResize = true;

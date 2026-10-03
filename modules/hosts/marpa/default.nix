@@ -1,11 +1,7 @@
 {config, ...}: let
   m = config.flake.modules.nixos;
 in {
-  flake.modules.nixos.marpa = {
-    config,
-    pkgs,
-    ...
-  }: {
+  flake.modules.nixos.marpa = {config, ...}: {
     imports = [
       ./_hardware.nix
       m.system-default
@@ -13,10 +9,14 @@ in {
       m.kernel
       m.loader
       m.plymouth
-      m.hyprland
+      m.fonts
       # m.niri
+      m.sway
+      m.luciole
       m.waydroid
-      m.xserver
+      m.gnome
+      # m.noctalia-greeter
+      m.amdgpu
       m.docker
       m.qemu
       m.bluetooth
@@ -33,6 +33,7 @@ in {
       m.printing
       m.ssh
       m.sunshine
+      m.gitea-actions-runner
     ];
 
     fileSystems = {
@@ -72,7 +73,6 @@ in {
 
     mySystem = {
       boot = {
-        plymouth.enable = true;
         kernel = {
           cpuVendor = "amd";
           v4l2loopback.enable = true;
@@ -82,38 +82,27 @@ in {
         };
         systemd-boot = true;
       };
-      desktop = {
-        hyprland.enable = true;
-        niri.enable = true;
-        waydroid.enable = true;
-        xserver = {
-          enable = true;
-          de = "gnome";
-        };
-      };
+      desktop.xserver.videoDrivers = ["amdgpu"];
       dev = {
         docker = {
           enable = true;
-          podman.enable = true;
+          podman.enable = false;
           autoprune.enable = true;
         };
-        qemu.enable = true;
+        giteaActionsRunner = {
+          numberOfInstances = 2;
+          baseInstanceName = "labs-marpa";
+          url = "https://labs.phundrak.com";
+          tokenFile = config.sops.secrets."marpa/gitea-runners-token".path;
+        };
       };
       hardware = {
-        amdgpu.enable = true;
-        bluetooth.enable = true;
-        input = {
-          corne.allowHidAccess = true;
-          opentablet.enable = true;
-        };
         sound = {
-          enable = true;
           noisetorch = true;
           jack = true;
           scarlett.enable = true;
         };
       };
-      i18n.input.enable = true;
       misc.keymap = "fr-bepo";
       networking = {
         hostname = "marpa";
@@ -126,11 +115,7 @@ in {
           }
         ];
       };
-      packages = {
-        appimage.enable = true;
-        flatpak.enable = true;
-        nix.nix-ld.enable = true;
-      };
+      packages.nix.nix-ld.enable = true;
       services = {
         fwupd.enable = true;
         harmonia = {
@@ -156,6 +141,7 @@ in {
 
     sops.secrets = {
       "marpa/nix-cache-priv-key" = {};
+      "marpa/gitea-runners-token" = {};
       extraHosts = {
         inherit (config.users.users.root) group;
         owner = config.users.users.phundrak.name;

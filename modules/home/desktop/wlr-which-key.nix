@@ -8,9 +8,7 @@
     inherit
       (lib)
       literalExpression
-      mkIf
       mkOption
-      mkEnableOption
       types
       ;
     cfg = config.home.desktop.wlr-which-key;
@@ -174,7 +172,6 @@
     };
   in {
     options.home.desktop.wlr-which-key = {
-      enable = mkEnableOption "Enables wlr-which-key";
       package = lib.mkPackageOption pkgs "wlr-which-key" {};
       settings = mkOption {
         type = settingsType;
@@ -182,10 +179,8 @@
         description = "Configuration written to {file}`$XDG_CONFIG_HOME/wlr-which-key/config.yaml`.";
       };
     };
-    config = mkIf cfg.enable {
-      xdg.configFile = {
-        "wlr-which-key/config.yaml".source = yamlFormat.generate "wlr-which-key-config.yml" (filterNulls cfg.settings);
-      };
+    config.xdg.configFile = {
+      "wlr-which-key/config.yaml".source = yamlFormat.generate "wlr-which-key-config.yml" (filterNulls cfg.settings);
     };
   };
 }

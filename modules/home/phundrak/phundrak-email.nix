@@ -1,4 +1,6 @@
-{
+{config, ...}: let
+  m = config.flake.modules.homeManager;
+in {
   flake.modules.homeManager.phundrak-email = {config, ...}: let
     signature = ''
       Lucien “Phundrak” Cartier-Tilet
@@ -12,6 +14,7 @@
       @@@       Bjarg tré, et bjórr         @@@
     '';
   in {
+    imports = [m.mbsync];
     home.file.".signature" = {
       target = ".signature";
       text = signature;

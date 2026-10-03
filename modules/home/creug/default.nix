@@ -7,7 +7,8 @@ in {
     lib,
     ...
   }:
-    with lib; let
+    with lib;
+    let
       cfg = config.home.creug;
     in {
       imports = [m.home-base];
@@ -55,7 +56,6 @@ in {
           security.ssh.enable = true;
 
           shell = {
-            bash.enable = true;
             zsh.enable = true;
             starship.enable = true;
             tmux.enable = false;

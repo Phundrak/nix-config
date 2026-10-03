@@ -1,5 +1,8 @@
-{
+{config, ...}: let
+  m = config.flake.modules.homeManager;
+in {
   flake.modules.homeManager.phundrak-zellij = {lib, ...}: {
+    imports = [m.zellij];
     home.shell.zellij = with lib; {
       enable = true;
       clearDefaultKeybinds = true;

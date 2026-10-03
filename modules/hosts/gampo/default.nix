@@ -13,13 +13,16 @@ in {
       m.kernel
       m.loader
       m.plymouth
-      m.hyprland
-      m.xserver
+      m.fonts
+      # m.hyprland
+      m.sway
+      m.luciole
+      m.gnome
       m.docker
       m.bluetooth
       m.fingerprint
       m.corne
-      m.ibm-trackpoint
+      m.disable-ibm-trackpoint
       m.opentablet
       m.sound
       m.i18n-input
@@ -32,48 +35,25 @@ in {
 
     mySystem = {
       boot = {
-        plymouth.enable = true;
         kernel = {
           cpuVendor = "intel";
           package = pkgs.linuxPackages;
         };
         systemd-boot = true;
       };
-      desktop = {
-        hyprland.enable = true;
-        xserver = {
-          enable = true;
-          de = "gnome";
-        };
-      };
       dev.docker = {
         enable = true;
         podman.enable = true;
         autoprune.enable = true;
       };
-      hardware = {
-        bluetooth.enable = true;
-        fingerprint.enable = true;
-        input = {
-          corne.allowHidAccess = true;
-          ibmTrackpoint.disable = true;
-          opentablet.enable = true;
-        };
-        sound.enable = true;
-      };
-      i18n.input.enable = true;
       misc.keymap = "fr-bepo";
       networking = {
         hostname = "gampo";
         id = "0630b33f";
       };
-      packages = {
-        appimage.enable = true;
-        flatpak.enable = true;
-        nix = {
-          gc.automatic = true;
-          nix-ld.enable = true;
-        };
+      packages.nix = {
+        gc.automatic = true;
+        nix-ld.enable = true;
       };
       services = {
         fwupd.enable = true;

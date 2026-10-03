@@ -18,7 +18,6 @@
         concatStringsSep "\n" (mapAttrsToList (name: value: "set ${name} ${toString value}") settings);
     in {
       options.home.desktop.firefox = {
-        enable = mkEnableOption "enable Firefox";
         useZen = mkEnableOption "use Zen instead of Firefox";
         tridactyl = {
           enable = mkEnableOption "enable Tridactyl";
@@ -49,10 +48,10 @@
         };
       };
 
-      config = mkIf cfg.enable {
+      config = {
         home.sessionVariables.MOZ_ENABLE_WAYLAND = "1";
         programs.firefox = {
-          inherit (cfg) enable;
+          enable = true;
           package =
             if cfg.useZen
             then zen

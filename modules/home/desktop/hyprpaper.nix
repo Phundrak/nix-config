@@ -9,7 +9,6 @@
       cfg = config.home.desktop.hyprpaper;
     in {
       options.home.desktop.hyprpaper = {
-        enable = mkEnableOption "Enables Hyprpaper";
         default = mkOption {
           type = types.str;
           default = "/home/phundrak/Pictures/Wallpapers/nord/Nordic6.jpg";
@@ -27,9 +26,9 @@
           description = "Interval between wallpaper rotations";
         };
       };
-      config = mkIf cfg.enable {
+      config = {
         services.hyprpaper = {
-          inherit (cfg) enable;
+          enable = true;
           settings = {
             ipc = "on";
             splash = false;
@@ -63,7 +62,9 @@
             };
           };
         };
-        home.file.".config/hypr/hyprpaper-rotate.sh" = {
+        home.file.".config/hypr/hyprpaper-rotate.sh" = let
+          hyprctl = "${config.wayland.windowManager.hyprland.package}/bin/hyprctl";
+        in {
           text = ''
             #!/usr/bin/env bash
             set -euo pipefail
@@ -81,7 +82,7 @@
             echo "Setting wallpaper to: $WP"
 
             # Load and set the wallpaper
-            ${pkgs.hyprland}/bin/hyprctl hyprpaper preload "$WP" && ${pkgs.hyprland}/bin/hyprctl hyprpaper wallpaper ",$WP"
+            ${hyprctl} hyprpaper preload "$WP" && ${hyprctl} hyprpaper wallpaper ",$WP"
           '';
           executable = true;
         };

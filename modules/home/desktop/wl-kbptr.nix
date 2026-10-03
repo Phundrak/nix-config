@@ -11,7 +11,6 @@
       iniFormat = pkgs.formats.ini {};
     in {
       options.home.desktop.wl-kbptr = {
-        enable = mkEnableOption "enable wl-kbptr";
         config = mkOption {
           inherit (iniFormat) type;
           default = {};
@@ -27,12 +26,10 @@
           };
         };
       };
-      config = mkIf cfg.enable {
-        home = {
-          packages = [pkgs.wl-kbptr];
-          file."${configDir}/wl-kbptr/config" = mkIf (cfg.config != {}) {
-            source = iniFormat.generate "wl-kbptr-config" cfg.config;
-          };
+      config.home = {
+        packages = [pkgs.wl-kbptr];
+        file."${configDir}/wl-kbptr/config" = mkIf (cfg.config != {}) {
+          source = iniFormat.generate "wl-kbptr-config" cfg.config;
         };
       };
     };

@@ -1,7 +1,9 @@
-{
+{config, ...}: let
+  m = config.flake.modules.homeManager;
+in {
   flake.modules.homeManager.phundrak-tmux = {
+    imports = [m.tmux];
     home.shell.tmux = {
-      enable = true;
       extraConfig = "set-option -sa terminal-overrides \",xterm*:Tc\"";
       unbind = [
         "C-b"

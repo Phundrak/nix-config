@@ -12,11 +12,19 @@ pkgs.writeShellScriptBin "app-launcher" ''
 
   CAELESTIA_ACTIVE=$(systemctl --user is-active caelestia.service)
   logger debug "Caelestia activity: $CAELESTIA_ACTIVE"
+  NOCTALIA_ACTIVE=$(systemctl --user is-active noctalia.service)
+  logger debug "Noctalia activity: $NOCTALIA_ACTIVE"
 
-  if systemctl --user is-active caelestia.service | grep 'active' &> /dev/null ; then
+  if [ "$CAELESTIA_ACTIVE" = "active" ] ; then
       logger info "Using Caelestia app launcher"
        caelestia shell drawers toggle launcher || \
           logger error "failed to launch Caelestia app launcher"
+      exit 0
+  fi
+  if [ "$NOCTALIA_ACTIVE" = "active" ] ; then
+      logger info "Using Noctalia app launcher"
+       noctalia msg panel-toggle launcher || \
+          logger error "failed to launch Noctalia app launcher"
       exit 0
   fi
   rofi -show drun
