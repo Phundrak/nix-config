@@ -1,0 +1,555 @@
+#+title: Sway
+#+setupfile: ../headers
+#+property: header-args:conf :noweb yes :tangle no :exports code
+
+* Sway
+[[https://swaywm.org/][Sway]] is a Wayland compositor similar to [[https://i3wm.org/][i3]]. It is my main Wayland
+compositor. This page describes two modules for Sway: a system-level
+one for enabling Sway, and a user-level one for configuring Sway to my
+liking. Here’s the skeleton of both.
+
+#+begin_src nix :tangle yes
+{config, ...}: let
+  inherit (config.flake.lib) commands;
+in {
+  flake.modules = {
+    nixos.sway = {pkgs, ...}: {
+      <<enable-sway>>
+      <<enable-swayfx>>
+      <<input-method>>
+    };
+
+    homeManager.sway = {
+      config,
+      lib,
+      pkgs,
+      ...
+    }: let
+      cfg = config.home.desktop.sway;
+    in {
+      <<options>>
+      <<config>>
+    };
+  };
+}
+#+end_src
+
+** Enabling Sway
+The process to enable sway is quite simple: enable the program itself,
+and enable XWayland at the same time to support Xorg apps.
+#+name: enable-sway
+#+begin_src nix
+programs.sway = {
+  enable = true;
+  xwayland.enable = true;
+};
+#+end_src
+
+By the way, I’m not actually using Sway. Instead, I’m using [[https://github.com/wlrfx/swayfx][SwayFX]] for
+some bonuse eye candy.
+#+name: enable-swayfx
+#+begin_src nix
+programs.sway.package = pkgs.swayfx;
+#+end_src
+
+Lastly, I’ll set a global environment in Sway to indicate I am using
+Fcitx5 as my input method.
+#+name: input-method
+#+begin_src nix
+programs.sway.extraSessionCommands = ''
+  export XMODIFIERS=@im=fcitx
+'';
+#+end_src
+
+And we’re done with the system side of Sway!
+
+** Configuration Options
+Although most of my Sway configuration will remain the same throughout
+my machines, some of its elements need to be set on a per-computer
+basis.
+
+Well, “some”, at the time there’s really only the =output= config for
+managing my screens. By default, Sway can handle single-screen
+computers, such as my laptop /Gampo/, and I can leave this value null.
+But multi-screen support, such as with my desktop /Tilo/, it starts to
+become dicey, setting this value is not an option.
+
+#+name: options
+#+begin_src nix
+options.home.desktop.sway = with lib; {
+  output = mkOption {
+    type = types.nullOr (types.attrsOf (types.attrsOf types.str));
+    example = {
+      "DP-1" = {
+        pos = "1080 550";
+        res = "3440x1440";
+      };
+    };
+    description = ''
+      An attribute set that defines output modules. See
+      {manpage}`sway-output(5)`
+      for options.
+    '';
+    default = {};
+  };
+};
+#+end_src
+
+Passing this value to Sway’s configuration is really easy, a simple
+=inherit= does the job.
+#+name: config-output
+#+begin_src nix
+inherit (cfg) output;
+#+end_src
+
+** Configuration
+Now, onto the configuration of Wayland. First, let me define a few
+keys that I’ll refer to by role rather than by name.
+
+#+name: keys-tbl
+| Role     | Key  | Comments                                               |
+|----------+------+--------------------------------------------------------|
+| left     | c    |                                                        |
+| down     | t    |                                                        |
+| up       | s    |                                                        |
+| right    | r    |                                                        |
+| modifier | Mod4 | This is the Super key. Mod1 would be the left Alt key. |
+
+#+name: keys
+#+begin_src emacs-lisp :cache yes :var keys=keys-tbl :exports none
+(mapconcat (lambda (line) (format "%s = \"%s\";"
+                             (car line)
+                             (cadr line)))
+           keys
+           "\n")
+#+end_src
+
+#+RESULTS[030e39690327e9c93e262dc555e0e25201eff85b]: keys
+: left = "c";
+: down = "t";
+: up = "s";
+: right = "r";
+: modifier = "Mod4";
+
+#+name: keys-inherited
+#+begin_src emacs-lisp :cache yes :var keys=keys-tbl :exports none
+(concat "inherit "
+        (mapconcat #'car keys " ")
+        ";")
+#+end_src
+
+#+RESULTS[4fc0b12851722615789be7fd46dd4297908708dd]: keys-inherited
+: inherit left down up right modifier;
+
+#+name: config
+#+begin_src nix
+config.wayland.windowManager.sway = let
+  <<keys()>>
+in {
+  <<user-enable-sway>>
+  <<disable-check-config>>
+  <<extra-config>>
+  config = {
+    <<keys-inherited()>>
+    <<config-output>>
+    <<disable-bars>>
+    <<windows-config>>
+    <<input>>
+    <<floating>>
+    <<gaps>>
+    <<startup>>
+    <<keybinds>>
+  };
+};
+#+end_src
+
+*** Enabling Sway, Again
+We need to re-enable Sway on a user-level. We’ll also enable XWayland
+at the same time, as well as systemd suport, though I do not want to
+enable XDG’s autostart. I prefer to manually handle this. And once
+again, I am using SwayFX, as described above.
+#+name: user-enable-sway
+#+begin_src nix
+enable = true;
+xwayland = true;
+systemd = {
+  enable = true;
+  xdgAutostart = false;
+};
+package = pkgs.swayfx;
+#+end_src
+
+Now, something that makes me a tad sad is that I could get my Sway
+config checked when compiling my new home configuration, but
+unfortunately, I cannot. Indeed, SwayFX requires a DRM device, which
+is unavailable in the Nix sandbox.
+#+name: disable-check-config
+#+begin_src nix
+checkConfig = false;
+#+end_src
+
+Speaking of Sway’s config file, I’m adding manually a few lines that
+are not natively supported by Sway’s home module.
+#+name: extra-config
+#+begin_src nix :noweb yes
+extraConfig = ''
+  <<noctalia-theme>>
+  <<swayfx-config()>>
+'';
+#+end_src
+
+The first line imports [[file:./noctalia.md#noctalia-shell][Noctalia]]'s theme for Sway. Nothing too complex,
+it simply sets colors for Sway.
+#+name: noctalia-theme
+#+begin_src conf
+include ${config.xdg.configHome}/sway/noctalia
+#+end_src
+
+Then, the other lines are brought by the [[file:./sway.md#swayfx-specific-config][SwayFX-specific config]].
+
+*** Deactivating Sway’s Bars
+Whilst I have used i3’s bars for some time some years back, I no
+longer use them. With i3, I used Polybar, and at some point, I used
+Waybar. Now, I use a full shell. In any case, I prefer to simply
+disable Sway’s built-in bar.
+#+name: disable-bars
+#+begin_src nix
+bars = [];
+#+end_src
+
+*** Windows Config
+I don’t like window decorations
+#+name: windows-config
+#+begin_src nix
+window.titlebar = false;
+#+end_src
+
+*** Hardware Inputs
+I have two input devices to set here: =*= (which I just call /star/),
+representing /all/ input devices, and my Wacom tablet.
+#+name: input
+#+begin_src nix
+input = {
+  <<star-input>>
+  <<wacom-input>>
+};
+#+end_src
+
+**** Keyboards and Trackpads
+The star input will apply to all input devices connected to my
+computer.
+#+name: star-input
+#+begin_src nix
+"*" = {
+  <<keyboard-settings>>
+  <<trackpad-settings>>
+};
+#+end_src
+
+This is mostly just keyboard and trackpad settings. As
+usual, this sets the bépo AFNOR layout on my computer, and activates
+the numpad by default.
+#+name: keyboard-settings
+#+begin_src nix
+xkb_layout = "fr";
+xkb_variant = "bepo_afnor";
+xkb_numlock = "enabled";
+#+end_src
+
+Then, I like to emulate a middle click on my trackpad by tapping it
+with three fingers, and I prefer to just tap on trackpads than to
+actually click.
+#+name: trackpad-settings
+#+begin_src nix
+middle_emulation = "enabled";
+tap = "enabled";
+#+end_src
+
+**** Wacom Tablet
+Now, my Bamboo Pad’s trackpad needs some fine tuning. I found these
+settings work quite well for me.
+#+name: wacom-input
+#+begin_src nix
+"1386:792:Wacom_Co.,Ltd._Bamboo_Pad,_USB_Mouse" = {
+  pointer_accel = "0.5";
+  accel_profile = "adaptive";
+};
+#+end_src
+
+*** Floating Windows
+Floating windows can be moved using the modifier we set earlier, which
+we can set with a simple =inherit=. I also don’t want any title bar
+appearing on these windows, so I’ll deactivate them. And lastly, I
+have very few rules regarding windows that should be floating by
+default.
+#+name: floating
+#+begin_src nix
+floating = {
+  inherit modifier;
+  titlebar = false;
+  criteria = [
+    {title = "Steam - Update News";}
+  ];
+};
+#+end_src
+
+*** Visual Configuration
+**** Gaps
+I like gaps around and between windows. I find that a value of ten
+works for both outer and inner gaps. And when there is only one window
+on the workpace, no need to have a border that shows which window is
+active.
+#+name: gaps
+#+begin_src nix
+gaps = {
+  smartBorders = "on";
+  inner = 10;
+  outer = 10;
+};
+#+end_src
+
+**** SwayFX
+SwayFX adds a few additional values we can set in Sway’s config that
+add some eyecandy. My configuration isn’t all too complex or crazy.
+Here they are.
+
+#+name: swayfx-config-tbl
+| Configuration Name    | Value  | Explanation                                    |
+|-----------------------+--------+------------------------------------------------|
+| =blur=                  | =enable= | Add some blur behind transparent windows       |
+| =corner_radius=         | =10=     | Make window corners round, with a radius of 10 |
+| =shadows=               | =enable= | Enable some subtle shadows behind windows      |
+| =animation_duration_ms= | =100=    | Keeps animations quite short                   |
+
+#+name: swayfx-config
+#+begin_src emacs-lisp :exports none :cache yes :var config=swayfx-config-tbl
+(mapconcat (lambda (line)
+             (s-replace "=" ""
+                        (concat (car line) " " (cadr line))))
+           config
+           "\n")
+#+end_src
+
+#+RESULTS[3c5acee2cb873187fdb49db9c6a2aedf3cef8ae7]: swayfx-config
+: blur enable
+: corner_radius 10
+: shadows enable
+: animation_duration_ms 100
+*** Sway Startup
+As mentioned above, I’m not a huge fan of XDG’s autostart, I prefer to
+do things manually. In Sway, this is simply a matter of a list of
+commands. Here they are.
+
+#+name: startup-tbl
+| Command                                                          | What it does                                      |
+|------------------------------------------------------------------+---------------------------------------------------|
+| =pactl load-module module-switch-on-connect=                       | Switch to any new audio device when connected     |
+| =${pkgs.mpc}/bin/mpc stop=                                         | Stop any music playing on MPD                     |
+| =${pkgs.polkit_gnome}/libexec/polkit-gnome-authentication-agent-1= | Starts the Polkit agent for priviledge escalation |
+| =${pkgs.mozc}/lib/mozc/mozc_server=                                | Starts the Mozc server for typing Japanese        |
+| =${pkgs.fcitx5}/bin/fcitx5 -d=                                     | Starts the Fcitx5 input method                    |
+
+#+name: startup-commands
+#+begin_src emacs-lisp :exports none :cache yes :var commands=startup-tbl
+(mapconcat (lambda (line)
+             (format "{command = \"%s\";}"
+                     (s-replace "=" "" (car line))))
+           commands
+           "\n")
+#+end_src
+
+#+RESULTS[b7224f7fe1ca0dd5830b83a06034e19c8da6f7ff]: startup-commands
+: {command = "pactl load-module module-switch-on-connect";}
+: {command = "${pkgs.mpc}/bin/mpc stop";}
+: {command = "${pkgs.polkit_gnome}/libexec/polkit-gnome-authentication-agent-1";}
+: {command = "${pkgs.mozc}/lib/mozc/mozc_server";}
+: {command = "${pkgs.fcitx5}/bin/fcitx5 -d";}
+
+#+name: startup
+#+begin_src nix
+startup = [
+  <<startup-commands()>>
+];
+#+end_src
+
+*** Keybinds
+Now, onto the keybinds. I basically have three kinds of keybinds:
+media, window management, and launching wlr-which-key.
+#+name: keybinds
+#+begin_src nix
+<<workspace-behaviour>>
+keybindings = let
+  <<locked-binds>>
+in
+  {
+    <<workspace-management()>>
+    <<window-management>>
+    <<commands>>
+  }
+  // lockedBinds;
+#+end_src
+
+**** Media Keys
+First, the media keys need to work even if my session is locked. But
+it’s mostly boring stuff.
+
+Defining some commands helps me to avoid retyping the same thing
+multiple times.
+#+name: media-commands
+#+begin_src nix
+playerctl = "${pkgs.playerctl}/bin/playerctl";
+pamixer = "${pkgs.pamixer}/bin/pamixer";
+xbacklight = "${pkgs.acpilight}/bin/xbacklight";
+#+end_src
+
+Now, I can define the keys themselves.
+#+name: locked-keys-tbl
+| Key                   | Command                         |
+|-----------------------+---------------------------------|
+| =XF86AudioPlay=         | =${playerctl} play-pause=         |
+| =XF86AudioPause=        | =${playerctl} pause=              |
+| =XF86AudioStop=         | =${playerctl} stop=               |
+| =XF86AudioPrev=         | =${playerctl} previous=           |
+| =XF86AudioNext=         | =${playerctl} next=               |
+| =XF86AudioForward=      | =${playerctl} position 1+=        |
+| =XF86AudioRewind=       | =${playerctl} position 1-=        |
+| =XF86AudioRaiseVolume=  | =${pamixer} -i 2=                 |
+| =XF86AudioLowerVolume=  | =${pamixer} -d 2=                 |
+| =XF86KbdBrightnessDown= | =${xbacklight} -perceived -dec 2= |
+| =XF86KbdBrightnessUp=   | =${xbacklight} -perceived -inc 2= |
+| =XF86MonBrightnessDown= | =${xbacklight} -perceived -dec 2= |
+| =XF86MonBrightnessUp=   | =${xbacklight} -perceived -inc 2= |
+
+#+name: locked-keys
+#+begin_src emacs-lisp :cache yes :var lines=locked-keys-tbl :exports none
+(let ((trim (lambda (element)
+              (s-replace "=" "" element))))
+  (mapconcat (lambda (line)
+               (format "%s = \"%s\";"
+                       (funcall trim (car line))
+                       (funcall trim (cadr line))))
+             lines
+             "\n"))
+#+end_src
+
+#+RESULTS[9282ed537d64de3a825a3cf1cd2f81c718969017]: locked-keys
+#+begin_example
+XF86AudioPlay = "${playerctl} play-pause";
+XF86AudioPause = "${playerctl} pause";
+XF86AudioStop = "${playerctl} stop";
+XF86AudioPrev = "${playerctl} previous";
+XF86AudioNext = "${playerctl} next";
+XF86AudioForward = "${playerctl} position 1+";
+XF86AudioRewind = "${playerctl} position 1-";
+XF86AudioRaiseVolume = "${pamixer} -i 2";
+XF86AudioLowerVolume = "${pamixer} -d 2";
+XF86KbdBrightnessDown = "${xbacklight} -perceived -dec 2";
+XF86KbdBrightnessUp = "${xbacklight} -perceived -inc 2";
+XF86MonBrightnessDown = "${xbacklight} -perceived -dec 2";
+XF86MonBrightnessUp = "${xbacklight} -perceived -inc 2";
+#+end_example
+I now get this:
+#+name: locked-binds
+#+begin_src nix :noweb yes
+<<media-commands>>
+lockedBinds =
+  lib.mapAttrs' (key: cmd: lib.nameValuePair "--locked ${key}" "exec ${cmd}")
+  {
+    <<locked-keys()>>
+  };
+#+end_src
+
+**** Workspace Management
+Now, for workspace management, it’s not very complex, but using the
+bépo layout means I need to make some adjustments compared to most
+people. By default, on the Qwerty-style keyboards, the numbers 1 to 0
+are on the numrow, but on the bépo layout, it’s symbols that are here
+by default. Here’s the equivalence table:
+#+name: ws-to-bepo-tbl
+| Workspace Number | Bépo Key       |
+|------------------+----------------|
+|                1 | =quotedbl=       |
+|                2 | =guillemotleft=  |
+|                3 | =guillemotright= |
+|                4 | =parenleft=      |
+|                5 | =parenright=     |
+|                6 | =at=             |
+|                7 | =plus=           |
+|                8 | =minus=          |
+|                9 | =slash=          |
+|               10 | =asterisk=       |
+
+This gives me these lines. Note that when I move a window, I want to
+follow it to the workspace I moved it to.
+#+name: workspace-management
+#+begin_src emacs-lisp :cache yes :var lines=ws-to-bepo-tbl :exports results :wrap "src nix"
+(mapconcat (lambda (line)
+             (let* ((ws (car line))
+                    (key (s-replace "=" "" (cadr line)))
+                    (move (format "workspace number %d" ws)))
+               (format "\"${modifier}+%s\" = \"%s\";
+\"${modifier}+Shift+%s\" = \"move container to workspace number %d; %s\";"
+                       key move
+                       key ws move)))
+           lines
+           "\n")
+#+end_src
+
+#+RESULTS[a98d2e12936a6a870357d17a23a52cccd57d896f]: workspace-management
+#+begin_src nix
+"${modifier}+quotedbl" = "workspace number 1";
+"${modifier}+Shift+quotedbl" = "move container to workspace number 1; workspace number 1";
+"${modifier}+guillemotleft" = "workspace number 2";
+"${modifier}+Shift+guillemotleft" = "move container to workspace number 2; workspace number 2";
+"${modifier}+guillemotright" = "workspace number 3";
+"${modifier}+Shift+guillemotright" = "move container to workspace number 3; workspace number 3";
+"${modifier}+parenleft" = "workspace number 4";
+"${modifier}+Shift+parenleft" = "move container to workspace number 4; workspace number 4";
+"${modifier}+parenright" = "workspace number 5";
+"${modifier}+Shift+parenright" = "move container to workspace number 5; workspace number 5";
+"${modifier}+at" = "workspace number 6";
+"${modifier}+Shift+at" = "move container to workspace number 6; workspace number 6";
+"${modifier}+plus" = "workspace number 7";
+"${modifier}+Shift+plus" = "move container to workspace number 7; workspace number 7";
+"${modifier}+minus" = "workspace number 8";
+"${modifier}+Shift+minus" = "move container to workspace number 8; workspace number 8";
+"${modifier}+slash" = "workspace number 9";
+"${modifier}+Shift+slash" = "move container to workspace number 9; workspace number 9";
+"${modifier}+asterisk" = "workspace number 10";
+"${modifier}+Shift+asterisk" = "move container to workspace number 10; workspace number 10";
+#+end_src
+
+By the way, I like being able to hit the keybind of the current
+workspace to go back to my previous workspace.
+#+name: workspace-behaviour
+#+begin_src nix
+workspaceAutoBackAndForth = true;
+#+end_src
+
+**** Window Management
+Now, onto window management. That’s basically just being able to move
+around and move my windows around. Not much happening here to be
+honest. Again, remember that with the bépo layout, /hjkl/ becomes /ctsr/.
+#+name: window-management
+#+begin_src nix
+"${modifier}+h" = "split h";
+"${modifier}+v" = "split v";
+"${modifier}+${left}" = "focus left";
+"${modifier}+${down}" = "focus down";
+"${modifier}+${up}" = "focus up";
+"${modifier}+${right}" = "focus right";
+"${modifier}+Shift+${left}" = "move left";
+"${modifier}+Shift+${down}" = "move down";
+"${modifier}+Shift+${up}" = "move up";
+"${modifier}+Shift+${right}" = "move right";
+#+end_src
+
+**** Commands
+Now, for the shortest part of my keybinds: commands. I’m using
+commands defined in [[file:./../commands.md][Common Commands]].
+#+name: commands
+#+begin_src nix
+"${modifier}+Return" = "exec ${commands.terminal pkgs}";
+"${modifier}+Space" = "exec ${commands.leader pkgs}";
+"Print" = "exec ${commands.print pkgs}";
+#+end_src

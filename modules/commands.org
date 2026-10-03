@@ -1,0 +1,46 @@
+#+title: Common Commands
+#+setupfile: headers
+#+property: header-args:conf :noweb yes :tangle no :exports code
+
+* Common Commands
+Some commands on the desktop are quite common, such as launching a
+terminal or launching one of wlr-which-key’s configurations. And they
+are always the same across configuration files.
+
+This page regroups them into the =commands= module in my flake’s =lib=.
+All of these commands are functions which receive =pkgs= as their
+argument, to ensure the correct package is used.
+
+#+begin_src nix :tangle yes
+{
+  flake.lib.commands = {
+    <<terminal>>
+    <<leader>>
+    <<print>>
+  };
+}
+#+end_src
+
+** Opening a Terminal
+This command simply launches Kitty with Tmux. It is generally invoked
+by pressing =Super+Return= in my Wayland compositors.
+#+name: terminal
+#+begin_src nix
+terminal = pkgs: "${pkgs.kitty}/bin/kitty ${pkgs.tmux}/bin/tmux";
+#+end_src
+
+** Leader: Launching =wlr-which-key=
+This command launches the main configuration of =wlr-which-key=,
+generally by pressing =Super+Space=.
+#+name: leader
+#+begin_src nix
+leader = pkgs: "${pkgs.wlr-which-key}/bin/wlr-which-key";
+#+end_src
+
+** Screenshot Profile of =wlr-which-key=
+My =wlr-which-key= has a profile dedicated to taking screenshots,
+launched by pressing the screenshot key.
+#+name: print
+#+begin_src nix
+print = pkgs: "${pkgs.wlr-which-key}/bin/wlr-which-key -k s";
+#+end_src

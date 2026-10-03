@@ -1,0 +1,69 @@
+#+title: System Fonts
+#+setupfile: ../headers
+
+* System Fonts
+This module defines the =fonts= NixOS module, which handles the fonts
+installed system-wide. This module is relatively small: it enables the
+default fonts and adds a few additional ones. First, let’s start with
+the module’s skeleton.
+#+begin_src nix :tangle yes
+{
+  flake.modules.nixos.fonts = {
+    pkgs,
+    lib,
+    ...
+  }: {
+    fonts = {
+      <<default-fonts>>
+      <<extra-fonts>>
+    };
+  };
+}
+#+end_src
+
+** Configuration
+Let’s enable the default packages for a decent coverage of Unicode.
+#+name: default-fonts
+#+begin_src nix
+enableDefaultPackages = true;
+#+end_src
+
+Next up are additional font packages I want to see installed on my
+system. I won’t need most of them most of the time, but I like
+languages, and I like seeing actual characters rather than square
+boxes. Here’s the list of all my additional fonts.
+
+#+name: additional-font-tbl
+| Font Name              | Why                                         |
+|------------------------+---------------------------------------------|
+| =noto-fonts=             | Good Unicode coverage                       |
+| =noto-fonts-cjk-sans=    | Additional support for East Asian languages |
+| =noto-fonts-color-emoji= | Support for emojis                          |
+| =noto-fonts-lgc-plus=    | Additional language support                 |
+| =cascadia-code=          | Really nice monospace font                  |
+
+#+name: additional-fonts
+#+begin_src emacs-lisp :exports none :var fonts=additional-font-tbl :cache yes
+(mapconcat (lambda (line) (concat "pkgs." (string-replace "=" "" (car line))))
+           fonts
+           "\n")
+#+end_src
+
+#+RESULTS[59ade05a635d77d80394b3cfb8fcdb3886caeb0b]: additional-fonts
+: pkgs.noto-fonts
+: pkgs.noto-fonts-cjk-sans
+: pkgs.noto-fonts-color-emoji
+: pkgs.noto-fonts-lgc-plus
+: pkgs.cascadia-code
+
+We’ll also add all [[https://www.nerdfonts.com/][nerd fonts]] packages on top of the ones shared
+above.
+
+#+name: extra-fonts
+#+begin_src nix
+packages =
+  [
+    <<additional-fonts()>>
+  ]
+  ++ builtins.filter lib.attrsets.isDerivation (builtins.attrValues pkgs.nerd-fonts);
+#+end_src

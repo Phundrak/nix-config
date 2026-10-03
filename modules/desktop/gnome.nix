@@ -4,7 +4,7 @@ in {
   flake.modules.nixos.gnome = {
     imports = [m.xserver];
 
-    config.services.displayManager.gdm.enable = true;
+    # config.services.displayManager.gdm.enable = true;
     config.services.desktopManager.gnome.enable = true;
     config.services.gnome = {
       gnome-browser-connector.enable = true;

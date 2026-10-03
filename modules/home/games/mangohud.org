@@ -1,0 +1,18 @@
+#+title: MangoHud
+#+setupfile: ../../headers
+
+* MangoHud
+[[https://github.com/flightlessmango/MangoHud][MangoHud]] is the performance overlay I use to keep an eye on FPS, frame
+time and GPU/CPU usage while gaming. Its module is extremely simple,
+as it basically only enables =programs.mangohud=. For the record, the
+module lives in =homeManager=.
+#+begin_src nix :tangle yes
+{
+  flake.modules.homeManager.mangohud = {
+    programs.mangohud.enable = true;
+  };
+}
+#+end_src
+
+To enable MangoHUD for a game, I now simply have to launch it with the
+environment variable ~MANGOHUD=1~.

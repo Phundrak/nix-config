@@ -1,0 +1,5 @@
+#+title: Noctalia Shell
+#+setupfile: ../headers
+#+property: header-args:conf :noweb yes :tangle no :exports code
+
+* Noctalia Shell

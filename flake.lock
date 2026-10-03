@@ -766,6 +766,26 @@
         "type": "github"
       }
     },
+    "noctalia-greeter": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797738559,
+        "narHash": "sha256-8isCNPJ0qQ/cW0wmjmrKYrr8RJ7VVGfjDuafYDad7jQ=",
+        "owner": "noctalia-dev",
+        "repo": "noctalia-greeter",
+        "rev": "2f6970713d29855a475afc2c8bf08bdaffe7288a",
+        "type": "github"
+      },
+      "original": {
+        "owner": "noctalia-dev",
+        "repo": "noctalia-greeter",
+        "type": "github"
+      }
+    },
     "pre-commit-hooks": {
       "inputs": {
         "flake-compat": "flake-compat",
@@ -873,6 +893,7 @@
         "nixpkgs": "nixpkgs_2",
         "nixpkgsPinetab2Kernel": "nixpkgsPinetab2Kernel",
         "nixpkgsStable": "nixpkgsStable",
+        "noctalia-greeter": "noctalia-greeter",
         "pumo-system-info": "pumo-system-info",
         "rockchip": "rockchip",
         "sops-nix": "sops-nix",

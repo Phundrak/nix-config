@@ -1,0 +1,49 @@
+#+title: Waydroid
+#+setupfile: ../headers
+
+* Waydroid
+This module sets up [[https://waydro.id/][Waydroid]] on NixOS. If you don’t know what Waydroid
+is, it is a solution for running an Android environment in Wayland
+sessions.
+
+Enabling everything is pretty easy, as you can see below.
+#+begin_src nix :tangle yes
+{
+  flake.modules.nixos.waydroid = {pkgs, ...}: {
+    virtualisation.waydroid = {
+      enable = true;
+      <<waydroid-package>>
+    };
+    environment.systemPackages = [
+      <<system-packages()>>
+    ];
+  };
+}
+#+end_src
+
+Two things though. First, I’m using the =waydroid-nftables= for better
+compatibility with modern Linux kernels.
+#+name: waydroid-package
+#+begin_src nix
+package = pkgs.waydroid-nftables;
+#+end_src
+
+And second, I add two packages to my global packages:
+#+name: system-packages-tbl
+| Package         | Why                                         |
+|-----------------+---------------------------------------------|
+| =waydroid-helper= | GUI with goodies to help me manage Waydroid |
+| =wl-clipboard=    | Clipboard sharing                           |
+
+#+name: system-packages
+#+begin_src emacs-lisp :cache yes :var pkgs=system-packages-tbl :exports none
+(mapconcat (lambda (package)
+             (concat "pkgs."
+                     (s-replace "=" "" (car package))))
+           pkgs
+           "\n")
+#+end_src
+
+#+RESULTS[6af4cf86727c6df04c75f6a42a52a0c1b429e748]: system-packages
+: pkgs.waydroid-helper
+: pkgs.wl-clipboard

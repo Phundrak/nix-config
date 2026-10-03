@@ -12,7 +12,8 @@ in {
       m.sops-system
       m.kernel
       m.loader
-      m.plymouth
+      # m.plymouth
+      m.noctalia-greeter
       m.fonts
       # m.hyprland
       m.sway
@@ -22,7 +23,7 @@ in {
       m.bluetooth
       m.fingerprint
       m.corne
-      m.disable-ibm-trackpoint
+      # m.disable-ibm-trackpoint
       m.opentablet
       m.sound
       m.i18n-input

@@ -1,0 +1,101 @@
+#+title: Luciole - File Manager
+#+setupfile: ../headers
+#+property: header-args:conf :noweb yes :tangle no :exports code
+
+* Luciole - File Manager
+[[https://docs.noctalia.dev/luciole/][Luciole]] is my favourite file manager. It’s really light, featureful,
+fast, and integrates really well with the Noctalia shell. To be fair,
+it was made by the same authors as Noctalia, so the inerse would have
+surprised me.
+
+Here’s the skeleton of my Nix file.
+#+begin_src nix :tangle yes
+{inputs, ...}: {
+  <<flake-input>>
+
+  flake.modules.nixos.luciole = {pkgs, ...}: let
+    inherit (pkgs.stdenv.hostPlatform) system;
+  in {
+    <<enable-package>>
+    <<enable-gvfs>>
+    <<file-picker>>
+    <<xdg-mime-apps>>
+  };
+}
+#+end_src
+
+** Flake Input
+Luciole has its own flake input I can use to enable it and configure
+it as a Nix package. It is maintained by the developers of Luciole.
+
+#+name: flake-input
+#+begin_src nix
+flake-file.inputs.luciole = {
+  url = "github:noctalia-dev/luciole";
+  inputs.nixpkgs.follows = "nixpkgs";
+};
+#+end_src
+
+** Enabling Luciole
+Enabling Luciole is quite simple. First, we need to import the NixOS module from our input, and then we can simply enable the program itself as if it were a regular NixOS module under =programs=.
+
+#+name: enable-package
+#+begin_src nix
+imports = [inputs.luciole.nixosModules.default];
+programs.luciole.enable = true;
+#+end_src
+
+I also want, sometimes, to mount directories available on the network, and for that, I need GVFs.
+#+name: enable-gvfs
+#+begin_src nix
+services.gvfs.enable = true;
+#+end_src
+
+** Default File Picker
+No, I can make Luciole my default file picker. For that, I need to
+configure my [[https://github.com/flatpak/xdg-desktop-portal][XDG desktop]] configuration.
+
+#+name: file-picker
+#+begin_src nix
+xdg.portal = {
+  <<extra-portals>>
+  <<xdg-config>>
+};
+#+end_src
+
+I need to set two portals here: Luciole’s, and GTK’s default portal.
+Luciole cannot handle all the responsibilities of an XDG portal, only
+that of a file picker. GTK will therefore act as a fallback.
+#+name: extra-portals
+#+begin_src nix
+extraPortals = [
+  inputs.luciole.packages.${system}.default
+  pkgs.xdg-desktop-portal-gtk
+];
+#+end_src
+
+Now, here’s where the magic happens: we’ll choose GTK to be our default XDG portal, but when it comes to the file chooser, Luciole comes first.
+
+#+name: xdg-config
+#+begin_src nix
+config = let
+  default = {
+    default = ["gtk"];
+    "org.freedesktop.impl.portal.FileChooser" = ["luciole" "gtk"];
+  };
+in {
+  common = default;
+  sway = default;
+  gnome = default;
+};
+#+end_src
+
+** Default File Manager
+I’ll be basing this section off of the NixOS Wiki’s [[https://wiki.nixos.org/wiki/Nemo][page on Nemo]]. Luciole already provides the =dev.noctalia.luciole.desktop= file system-wide, so we only need to configue the default application for directories.
+#+name: xdg-mime-apps
+#+begin_src nix
+xdg.mime.defaultApplications = {
+  "inode/directory" = [ "dev.noctalia.luciole.desktop" ];
+  "application/x-gnome-saved-search" = [ "dev.noctalia.luciole.desktop" ];
+};
+#+end_src
