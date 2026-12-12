@@ -9,7 +9,7 @@ export default defineConfig({
   cleanUrls: true,
   description: 'P’undrak’s Linux configuration',
   head: appHead as HeadConfig[],
-  srcDir: './docs',
+  srcDir: './modules',
   themeConfig: {
     sidebar,
     nav,
