@@ -3,3 +3,40 @@
 #+property: header-args:conf :noweb yes :tangle no :exports code
 
 * Noctalia Shell
+Noctalia is the shell that runs on top of my window manager. It is a
+lightweight shell for Wayland, with a bar, panels, and a launcher, and
+it’s beautiful! Sway manages my windows, and Noctalia runs on top of
+it.
+
+I do not need a lot of code for it. The module is a home-manager
+module only, and it uses the options that home-manager already
+provides under src_nix{programs.noctalia}. Here’s the skeleton of the
+module.
+#+begin_src nix :tangle yes
+{
+  flake.modules.homeManager.noctalia = {
+    programs.noctalia = {
+      <<noctalia-enable>>
+      <<noctalia-systemd>>
+    };
+  };
+}
+#+end_src
+
+** Enabling the Shell
+The first option installs Noctalia and its configuration.
+#+name: noctalia-enable
+#+begin_src nix
+enable = true;
+#+end_src
+
+** Running It as a Service
+The second option creates a systemd user service. This way, systemd
+starts Noctalia with my session, and it can restart the shell if it
+stops (at the time of writing these lines, it hasn’t yet, but better
+safe than sorry). The service is called =noctalia.service=, and my
+launcher script checks it to know if Noctalia is running.
+#+name: noctalia-systemd
+#+begin_src nix
+systemd.enable = true;
+#+end_src

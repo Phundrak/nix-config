@@ -2,10 +2,11 @@
 #+setupfile: ../../headers
 
 * Corne Keyboard
-I use a Corne (=crkbd=), a small split ergonomic keyboard, flashed with
-[[https://get.vial.today/][Vial]], a QMK-based firmware that lets me remap keys live from a GUI
-instead of having to reflash the keyboard every time I want to tweak
-my layout. Here’s the skeleton of the =nixos.corne= module.
+I love Corne keyboards (=crkbd=), a small split ergonomic keyboard. One
+of them is flashed with [[https://get.vial.today/][Vial]], a QMK-based firmware that lets me remap
+keys live from a GUI instead of having to reflash the keyboard every
+time I want to tweak my layout. Here’s the skeleton of the =nixos.corne=
+module.
 #+begin_src nix :tangle yes
 {
   flake.modules.nixos.corne = {

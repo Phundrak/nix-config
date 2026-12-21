@@ -1,0 +1,20 @@
+#+title: Home Configurations
+#+setupfile: ../headers
+
+* Home Configurations
+This directory holds the home-manager side of my configuration. The
+modules here describe what a user gets in their home directory, as
+opposed to the system modules, which describe the machine.
+
+Here is how it is organised:
+- =base.nix= and =basics.nix= set up what every user needs.
+- =fullDesktop.nix= is a meta-option. When I set =home.fullDesktop= to
+  =true=, it enables most of my desktop modules at once.
+- =cli/= holds my command-line tools, like =bat=, =btop=, =eza=, and my
+  own scripts.
+- =media/= holds my media applications, like =mpv= and =mpd=.
+- =games/= holds my gaming setup, like [[file:games/mangohud.org][MangoHud]] and my [[file:games/packages.org][game packages]].
+- =mbsync.nix= synchronises my emails.
+- =phundrak/= and =creug/= are the configurations of each user. They
+  contain one file per host, as the same user can need a different
+  setup on each machine.

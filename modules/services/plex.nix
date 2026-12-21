@@ -8,7 +8,6 @@
       cfg = config.mySystem.services.plex;
     in {
       options.mySystem.services.plex = {
-        enable = mkEnableOption "Enable Plex";
         group = mkOption {
           type = types.str;
           default = "users";
@@ -25,9 +24,10 @@
         };
       };
       config = {
-        services.plex = mkIf cfg.enable {
-          inherit (cfg) enable user group dataDir;
-          openFirewall = cfg.enable;
+        services.plex = {
+          enable = true;
+          inherit (cfg) user group dataDir;
+          openFirewall = true;
         };
         boot.kernel.sysctl = {
           "kernel.unprivileged_userns_clone" = 1;

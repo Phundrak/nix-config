@@ -1,0 +1,54 @@
+#+title: Zoxide
+#+setupfile: ../headers
+
+* Zoxide
+[[https://github.com/ajeetdsouza/zoxide][Zoxide]] is a smarter =cd=. It remembers the directories that I visit, and
+it ranks them by how often and how recently I use them. Then, I type a
+few letters of a directory name, and Zoxide takes me to the best
+match. The [[file:index.org][shell module]] imports this module, so every shell that I
+configure gets it.
+
+This module is a home-manager module. It configures Zoxide through
+src_nix{programs.zoxide}, and it adds one option of its own. Here’s
+the skeleton of the module.
+#+begin_src nix :tangle yes
+{
+  flake.modules.homeManager.zoxide = {
+    lib,
+    config,
+    ...
+  }:
+    with lib; let
+      cfg = config.home.shell.zoxide;
+    in {
+      <<option-replace-cd>>
+      config.programs.zoxide = {
+        enable = true;
+        <<zoxide-options>>
+      };
+    };
+}
+#+end_src
+
+** Replacing =cd=
+By default, Zoxide gives me the commands =z= and =zi=. I can also make it
+replace =cd=, so I use one command for everything.
+
+The option src_nix{home.shell.zoxide.replaceCd} controls this. It is
+off by default, so a host or a user can choose. My own user turns it
+on in its home configuration.
+#+name: option-replace-cd
+#+begin_src nix
+options.home.shell.zoxide.replaceCd = mkEnableOption "Replace cd with zoxide";
+#+end_src
+
+When the option is on, home-manager passes the flag =--cmd cd= to
+Zoxide. Zoxide then names its commands =cd= and =cdi=, in place of =z= and
+=zi=. When the option is off, home-manager passes no flag and nothing
+changes.
+#+name: zoxide-options
+#+begin_src nix
+options = mkIf cfg.replaceCd [
+  "--cmd cd"
+];
+#+end_src

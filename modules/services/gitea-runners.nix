@@ -2,10 +2,15 @@
   flake.modules.nixos.gitea-actions-runner = {
     config,
     lib,
+    pkgs,
+    utils,
     ...
   }:
     with lib; let
       cfg = config.mySystem.dev.giteaActionsRunner;
+      instanceNames =
+        map (id: "${cfg.baseInstanceName}-${toString id}")
+        (lists.range 1 cfg.numberOfInstances);
     in {
       options.mySystem.dev.giteaActionsRunner = {
         numberOfInstances = mkOption {
@@ -36,18 +41,21 @@
           example = "https://git.example.com";
         };
       };
-      config.services.gitea-actions-runner.instances = let
-        makeInstance = instanceId: let
-          name = "${cfg.baseInstanceName}-${toString instanceId}";
-        in
-          lib.nameValuePair name {
-            enable = true;
-            inherit name;
-            inherit (cfg) tokenFile url;
-            labels = ["ubuntu-latest:docker://ghcr.io/catthehacker/ubuntu:runner-latest"];
-          };
-        instancesIds = lists.range 1 cfg.numberOfInstances;
-      in
-        lib.listToAttrs (map makeInstance instancesIds);
+      config = {
+        services.gitea-actions-runner.instances = genAttrs instanceNames (name: {
+          enable = true;
+          inherit name;
+          inherit (cfg) tokenFile url;
+          labels = ["ubuntu-latest:docker://ghcr.io/catthehacker/ubuntu:runner-latest"];
+        });
+
+        # The upstream module only adds `hostPackages` to the unit's PATH when a
+        # `host` label exists. act still clones `uses:` actions on the host, so
+        # git must be available even for docker-only runners.
+        systemd.services =
+          genAttrs
+          (map (name: "gitea-runner-${utils.escapeSystemdPath name}") instanceNames)
+          (_: {path = [pkgs.gitMinimal];});
+      };
     };
 }

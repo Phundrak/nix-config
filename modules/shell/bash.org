@@ -1,0 +1,99 @@
+#+title: Bash
+#+setupfile: ../headers
+
+* Bash
+Bash is my fallback shell. My main shell is ZSH, but Bash is on almost
+every system I use. If my main shell breaks, or if I need a quick
+shell on a machine, Bash is there. This is why I keep a small and
+working configuration for it.
+
+This module is a home-manager module. It configures Bash through
+src_nix{programs.bash}. Here’s the skeleton of the module.
+#+begin_src nix :tangle yes
+{
+  flake.modules.homeManager.bash = {
+    config,
+    lib,
+    ...
+  }:
+    with lib; {
+      programs.bash = let
+        eatIntegration = config.programs.emacs.enable;
+      in {
+        enable = true;
+        <<bashrc-extra>>
+        <<enable-completion>>
+        <<shell-options>>
+      };
+    };
+}
+#+end_src
+
+** Extra Initialization
+Home-manager writes the content of src_nix{bashrcExtra} at the end of
+=.bashrc=. I use it to load two optional integrations. Each one loads
+only if the matching program is enabled in my home configuration.
+
+The first one is for [[https://codeberg.org/akib/emacs-eat][Eat]], the terminal emulator of my Emacs. When I
+run Bash inside Eat, Emacs sets the variable
+=EAT_SHELL_INTEGRATION_DIR=. If Emacs is enabled, Bash loads the
+integration script from this directory. This way, Eat knows where each
+prompt and each command starts and ends.
+
+The second one is for Jujutsu. If Jujutsu is enabled, Bash loads the
+completions that =jj= generates.
+#+name: bashrc-extra
+#+begin_src nix
+bashrcExtra =
+  concatLines
+  [
+    (strings.optionalString eatIntegration ''[ -n "$EAT_SHELL_INTEGRATION_DIR" ] && source "$EAT_SHELL_INTEGRATION_DIR/bash"'')
+    (strings.optionalString config.programs.jujutsu.enable "source <(jj util completion bash)")
+  ];
+#+end_src
+
+** Shell Options
+These options change how Bash behaves. They are the =shopt= options that
+I want in every session.
+- =histappend= :: When a session ends, Bash adds its history to the
+  history file. It does not overwrite the file, so several sessions do
+  not erase each other’s history.
+- =cmdhist= :: Bash saves a command that spans several lines as one
+  history entry.
+- =lithist= :: Bash keeps the newlines of such a command in the history,
+  and does not join the lines with semicolons.
+- =checkwinsize= :: After each command, Bash checks the size of the
+  terminal window and updates =LINES= and =COLUMNS=.
+- =extglob= :: Bash accepts extended pattern matching, like =!(*.org)=.
+- =globstar= :: The pattern =**= matches files in all subdirectories.
+- =checkjobs= :: Bash warns me if background jobs still run when I try
+  to leave the shell.
+- =autocd= :: If I type the name of a directory as a command, Bash goes
+  to this directory.
+- =cdspell= :: Bash fixes small spelling errors in the argument of =cd=.
+- =dirspell= :: Bash fixes small spelling errors in directory names
+  during completion.
+#+name: shell-options
+#+begin_src nix
+shellOptions = [
+  "histappend"
+  "cmdhist"
+  "lithist"
+  "checkwinsize"
+  "extglob"
+  "globstar"
+  "checkjobs"
+  "autocd"
+  "cdspell"
+  "dirspell"
+];
+#+end_src
+
+** Enabling Completion
+The option src_nix{enableCompletion} installs and loads the Bash
+completion scripts. It is already in the skeleton above, so I do not
+need a separate block for it.
+#+name: enable-completion
+#+begin_src nix
+enableCompletion = true;
+#+end_src

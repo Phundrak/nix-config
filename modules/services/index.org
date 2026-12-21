@@ -1,0 +1,20 @@
+#+title: Services
+#+setupfile: ../headers
+
+* Services
+This directory holds the services that run on my machines, mostly my
+servers. Each one is a NixOS module with its own =.nix= file, and a
+host enables the ones it needs.
+
+Here are the main ones:
+- =traefik.nix= is the reverse proxy in front of my web services.
+- =docker.nix= runs containers.
+- =gitea-runners.nix= runs CI jobs for my Gitea instance.
+- =harmonia.nix= serves my Nix binary cache.
+- =jellyfin.nix=, =plex.nix=, and =calibre.nix= serve my media and my
+  books.
+- =languagetool.nix= runs my grammar checker.
+- =sunshine.nix= streams my desktop for game streaming.
+- =printing.nix=, =fwupd.nix=, and =ssh.nix= cover printing, firmware
+  updates, and remote access.
+- =endlessh.nix= is a tarpit that slows down SSH scanners.

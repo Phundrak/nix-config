@@ -8,7 +8,6 @@
       cfg = config.mySystem.services.jellyfin;
     in {
       options.mySystem.services.jellyfin = {
-        enable = mkEnableOption "Enable Jellyfin";
         dataDir = mkOption {
           type = types.str;
           default = "/tank/jellyfin/data";
@@ -23,8 +22,9 @@
           default = "users";
         };
       };
-      config.services.jellyfin = mkIf cfg.enable {
-        inherit (cfg) enable group user dataDir;
+      config.services.jellyfin = {
+        enable = true;
+        inherit (cfg) group user dataDir;
       };
     };
 }

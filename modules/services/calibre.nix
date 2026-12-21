@@ -8,7 +8,6 @@
       cfg = config.mySystem.services.calibre;
     in {
       options.mySystem.services.calibre = {
-        enable = mkEnableOption "Enable Calibre Web";
         user = mkOption {
           type = types.str;
           default = "phundrak";
@@ -28,8 +27,9 @@
           default = "/tank/calibre/library";
         };
       };
-      config.services.calibre-web = mkIf cfg.enable {
-        inherit (cfg) enable user dataDir group;
+      config.services.calibre-web = {
+        enable = true;
+        inherit (cfg) user dataDir group;
         options = {
           calibreLibrary = cfg.library;
           enableBookConversion = true;

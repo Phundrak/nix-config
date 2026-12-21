@@ -67,7 +67,6 @@
           arguments = ["-c" "-a" "${package}/bin/emacs"];
         };
       };
-
       xdg.desktopEntries.mu4e = {
         name = "mu4e";
         genericName = "mu4e";
@@ -78,7 +77,6 @@
         terminal = false;
         categories = ["Network" "Email" "TextEditor" "Utility"];
       };
-
       xdg.desktopEntries.org-protocol = {
         name = "org-protocol";
         exec = "${package}/bin/emacsclient -c -n -a ${package}/bin/emacs %u";

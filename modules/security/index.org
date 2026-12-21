@@ -1,0 +1,17 @@
+#+title: Security
+#+setupfile: ../headers
+
+* Security
+This directory holds my security tools and my secrets. It does not
+have a page for each module yet, so here is a quick overview of the
+=.nix= files:
+- =gpg.nix= configures GPG.
+- =ssh.nix= configures my SSH client and my keys.
+- =rtkit.nix= lets audio programs ask for realtime priority.
+- =sops-system.nix= and =sops-user-phundrak.nix= set up [[https://github.com/Mic92/sops-nix][sops-nix]] for the
+  system and for my user.
+
+My secrets are encrypted with =age=, and my machines decrypt them with
+keys derived from their SSH host keys. This way, I can keep my
+secrets in the repository without exposing them. The encrypted file
+is in the =secrets/= directory at the root of the repository.

@@ -1,0 +1,220 @@
+#+title: OpenCode
+#+setupfile: ../../headers
+
+* OpenCode
+[[https://opencode.ai/][OpenCode]] is an open-source AI coding agent. Unlike Claude Code, it is
+not tied to one provider, so I can point it at Claude, at my own
+Ollama instance, or at anything else. It comes as a CLI, a desktop
+app, and a web interface, and this module can set up all three.
+
+Here is the skeleton of the home module.
+#+begin_src nix :tangle yes
+{
+  flake.modules.homeManager.opencode = {
+    config,
+    lib,
+    pkgs,
+    bunBaseline,
+    ...
+  }:
+    with lib; let
+      <<cfg-shorthand>>
+
+      <<baseline-check>>
+
+      <<default-packages>>
+
+      <<cors-list>>
+    in {
+      options.home.dev.ai.opencode = {
+        <<opt-package>>
+        <<opt-settings>>
+        <<opt-desktop>>
+        <<opt-web>>
+      };
+
+      config.programs.opencode = {
+        <<config-basics>>
+        <<config-extra-packages>>
+        <<config-settings>>
+        <<config-web>>
+      };
+    };
+}
+#+end_src
+
+** Helpers
+First, let’s declare =cfg= as a shorthand for the options of this
+module.
+#+name: cfg-shorthand
+#+begin_src nix
+cfg = config.home.dev.ai.opencode;
+#+end_src
+
+*** Baseline Bun
+OpenCode is built with Bun. As I explain in the [[file:../../packages/bun-baseline.org][Bun Baseline]] page, the
+regular Bun needs AVX2, and the CPU of my ThinkPad X220 doesn’t have
+it. Therefore, the module checks if the host is an x86-64 machine
+without AVX2.
+#+name: baseline-check
+#+begin_src nix
+needsBaselineBun =
+  pkgs.stdenv.hostPlatform.isx86_64 && !pkgs.stdenv.hostPlatform.avx2Support;
+#+end_src
+
+If it is, the default packages are built with =bunBaseline= instead of
+the regular Bun. The CLI and the desktop app each have their own
+package.
+#+name: default-packages
+#+begin_src nix
+defaultPackageCli =
+  if needsBaselineBun
+  then pkgs.opencode.override {bun = bunBaseline;}
+  else pkgs.opencode;
+
+defaultPackageDesktop =
+  if needsBaselineBun
+  then pkgs.opencode-desktop.override {bun = bunBaseline;}
+  else pkgs.opencode-desktop;
+#+end_src
+
+*** CORS List
+The web interface needs a list of allowed domains. I want to write
+them as one string, with commas between the domains. This function
+splits the string, removes the spaces around each domain, and drops
+the empty entries.
+#+name: cors-list
+#+begin_src nix
+corsList = domains: lists.remove "" (lists.forEach (strings.splitString "," domains) trim);
+#+end_src
+
+** Options
+*** Package, Settings and CLI
+=package= is the CLI package. Its default is the one we selected
+above, but a host can replace it.
+#+name: opt-package
+#+begin_src nix
+package = mkOption {
+  type = types.package;
+  default = defaultPackageCli;
+  description = "The CLI package for OpenCode";
+};
+#+end_src
+
+=settings= and =cli= take any JSON value. They go straight to the
+configuration of OpenCode, so I don’t have to declare each setting
+here.
+#+name: opt-settings
+#+begin_src nix
+settings = mkOption {
+  type = types.json;
+  default = {};
+};
+cli = mkOption {
+  type = types.json;
+  default = {};
+};
+#+end_src
+
+*** Desktop App
+The desktop app is optional. A host enables it with =desktop.enable=,
+and it can also choose another package with =desktop.package=.
+#+name: opt-desktop
+#+begin_src nix
+desktop = {
+  enable = mkEnableOption "Enables the desktop app";
+  package = mkOption {
+    type = types.package;
+    default = defaultPackageDesktop;
+    description = "The desktop package for OpenCode";
+  };
+};
+#+end_src
+
+*** Web Interface
+The web interface is also optional. =extraArgs= passes more arguments to
+the server, such as the hostname it listens on.
+
+=cors= lists the domains allowed to connect to the web instance. It
+accepts either a string or a path to a file. The file is useful with
+secret management, when I don’t want to publish the hostname of my
+instance. Several domains are separated with a comma.
+
+Lastly, =mdns= makes the instance visible on my local network, with the
+hostname I choose.
+#+name: opt-web
+#+begin_src nix
+web = {
+  enable = mkEnableOption "Enables OpenCode web";
+  extraArgs = mkOption {
+    type = types.listOf types.str;
+    default = [];
+    example = [
+      "--hostname"
+      "0.0.0.0"
+    ];
+  };
+  cors = mkOption {
+    type = types.nullOr (types.either types.str types.path);
+    default = null;
+    example = "opencode.example.com,code.example.com";
+    description = ''
+      Either a string containing the domain allowed to connect to OpenCode’s web instance, or a file containing the target value. The latter is useful when using secret management if you don’t want to publicize the hostname of your OpenCode instance.
+
+      If you want to use multiple domains, you can separate them with a comma.
+    '';
+  };
+  mdns = {
+    enable = mkEnableOption "Enables mDNS with OpenCode";
+    hostname = mkOption {
+      type = types.nullOr types.str;
+      default = null;
+      example = "opencode.local";
+    };
+  };
+};
+#+end_src
+
+** Configuration
+The configuration enables =programs.opencode= from home-manager. It
+passes the CLI settings and the package we selected. It also enables
+the MCP integration, so OpenCode gets the servers declared in my
+[[file:index.org][=ai.nix=]] file.
+#+name: config-basics
+#+begin_src nix
+enable = true;
+inherit (cfg) cli package;
+enableMcpIntegration = true;
+#+end_src
+
+OpenCode needs =uv= to run some MCP servers. If the desktop app is
+enabled, it is added to the packages as well.
+#+name: config-extra-packages
+#+begin_src nix
+extraPackages = with pkgs; [uv] ++ lists.optional cfg.desktop.enable cfg.desktop.package;
+#+end_src
+
+For the settings, the module only sets the =server= section when mDNS is
+on. It then sets the mDNS domain if I gave a hostname, and the CORS
+domains. At the end, =cfg.settings= is merged on top, so a host can
+override anything.
+#+name: config-settings
+#+begin_src nix
+settings =
+  {
+    server = mkIf cfg.web.mdns.enable {
+      mdns = true;
+      mdnsDomain = mkIf (cfg.web.mdns.hostname != null) cfg.web.mdns.hostname;
+      cors = corsList cfg.web.cors;
+    };
+  }
+  // cfg.settings;
+#+end_src
+
+Finally, the web interface only needs two of its options.
+#+name: config-web
+#+begin_src nix
+web = {
+  inherit (cfg.web) enable extraArgs;
+};
+#+end_src

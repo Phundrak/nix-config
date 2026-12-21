@@ -13,42 +13,34 @@
     with lib; let
       inherit (pkgs.stdenv.hostPlatform) system;
       cfg = config.home.dev.vcs.jj;
+      cfg-vcs = config.home.dev.vcs;
       jj-cz = inputs.jj-cz.packages.${system}.default;
     in {
       options.home.dev.vcs.jj = {
         name = mkOption {
           type = types.str;
-          default = "Lucien Cartier-Tilet";
+          default = cfg-vcs.name;
         };
         email = mkOption {
           type = types.str;
-          default = "lucien@phundrak.com";
+          default = cfg-vcs.email;
         };
         editor = mkOption {
           type = types.str;
-          default =
-            if config.programs.emacs.enable
-            then "${config.programs.emacs.package}/bin/emacsclient -c -a ${config.programs.emacs.package}/bin/emacs"
-            else "${pkgs.nano}/bin/nano";
+          default = cfg-vcs.editor;
         };
         signing = {
           enable = mkEnableOption "enables signing jj commits";
           sshKey = mkOption {
             type = with types; nullOr (either path str);
             example = "~/.ssh/id_ed25519.pub";
-            default = "${config.home.homeDirectory}/.ssh/id_ed25519.pub";
-            description = "Path to the private SSH key for signing.";
+            default = cfg-vcs.publicKey.file;
+            description = "Path to the SSH key for signing.";
           };
         };
         cz = {
           enable = mkEnableOption "Enables jj-cz";
           alias = mkEnableOption "Enable `jj cz` as an alias to `jj-cz`";
-        };
-        # used in my shell .nix files
-        shellCompletion = mkOption {
-          description = "Enable Jujutsu shell completion";
-          type = types.bool;
-          default = true;
         };
       };
 
@@ -66,7 +58,7 @@
               pager = ":builtin";
               show-cryptographic-signatures = true;
               diff-editor = ":builtin";
-              merge-editort = ":builtin";
+              merge-editor = ":builtin";
               # These are for vc-jj.el in Emacs
               diff-formatter = ":git";
               conflict-marker-style = "git";
@@ -111,15 +103,15 @@
               "trunk()" = "latest((present(main) | present(master)) & remote_bookmarks())";
               # Same as trunk() but for `dev` or `develop` bookmarks
               "dev()" = "latest((present(dev) | present(develop)) & remote_bookmarks())";
-
+            
               "user(x)" = "author(x) | committer(x)";
               "gh_pages()" = "ancestors(remote_bookmarks(exact:\"gh-pages\"))";
-
+            
               #Private and WIP commits that should never be pushed
               "wip()" = "description(glob:\"wip:*\")";
               "private()" = "description(glob:\"private:*\")";
               "blacklist()" = "wip() | private()";
-
+            
               # stack(x, n) is the set of mutable commits reachable from
               # 'x', with 'n' parents. 'n' is often useful to customize the
               # display and return set for certain operations. 'x' can be
@@ -128,7 +120,7 @@
               "stack()" = "ancestors(reachable(@, mutable()), 2)";
               "stack(x)" = "ancestors(reachable(x, mutable()), 2)";
               "stack(x, n)" = "ancestors(reachable(x, mutable()), n)";
-
+            
               "open()" = "stack(dev().. & mine(), 1)";
               "ready()" = "open() ~ blacklist()::";
             };

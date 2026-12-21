@@ -1,7 +1,7 @@
 {config, ...}: let
   m = config.flake.modules.nixos;
 in {
-  flake.modules.nixos.tilo = {...}: {
+  flake.modules.nixos.tilo = {
     imports = [
       ./_hardware.nix
       m.system-default
@@ -22,7 +22,6 @@ in {
         kernel.cpuVendor = "amd";
         zfs.pools = ["tank"];
       };
-      dev.docker.enable = true;
       misc.keymap = "fr-bepo";
       networking = {
         hostname = "tilo";
@@ -37,26 +36,13 @@ in {
       };
       packages.nix.gc.automatic = true;
       services = {
-        calibre.enable = true;
-        endlessh.enable = true;
-        jellyfin.enable = true;
-        plex = {
-          enable = true;
-          dataDir = "/tank/web/stacks/plex/plex-config";
-        };
+        plex.dataDir = "/tank/web/stacks/plex/plex-config";
         ssh = {
-          enable = true;
           allowedUsers = ["phundrak"];
           passwordAuthentication = false;
         };
       };
-      users = {
-        root.disablePassword = true;
-        phundrak = {
-          enable = true;
-          trusted = true;
-        };
-      };
+      users.root.disablePassword = true;
     };
 
     # This value determines the NixOS release from which the default

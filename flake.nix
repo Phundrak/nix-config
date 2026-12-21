@@ -28,6 +28,7 @@
       url = "github:caelestia-dots/shell/v2.5.0";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    droidloom.url = "github:denialwm/droidloom/nixos";
     flake-file.url = "github:vic/flake-file";
     flake-parts.url = "github:hercules-ci/flake-parts";
     flake-utils.url = "github:numtide/flake-utils";

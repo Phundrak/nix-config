@@ -20,7 +20,7 @@
           acceleration = cfg.gpu;
           host = "0.0.0.0";
           environmentVariables = {
-            OLLAMA_CONTEXT_LENGTH = "8192";
+            OLLAMA_CONTEXT_LENGTH = "16384";
             OLLAMA_MAX_LOADED_MODELS = "1";
             OLLAMA_KEEP_ALIVE = "10m";
           };

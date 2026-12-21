@@ -1,0 +1,279 @@
+#+title: Kitty
+#+setupfile: ../headers
+
+* Kitty
+Kitty is my terminal emulator of choice. It’s quite cusomizable and
+allows quite a few keybinds that make my life easier.
+
+I only need a HomeManager module, named =kitty=. Here’s its skeleton.
+#+begin_src nix :tangle yes
+{
+  flake.modules.homeManager.kitty = {pkgs, ...}: {
+    programs.kitty = {
+      enable = true;
+      <<theme>>
+      <<settings>>
+      <<keybindings>>
+    };
+  };
+}
+#+end_src
+
+** Theming
+In Kitty’s config, “theme” only refers to its colour theme. In my
+case, I use the Nord theme by default. I’ll also use Cascadia Code as
+my font, as it covers a wide enough array of glyphs, and I like it
+visually speaking.
+#+name: theme
+#+begin_src nix
+themeFile = "Nord";
+font = {
+  package = pkgs.cascadia-code;
+  name = "Cascadia Code";
+  size = 10;
+};
+#+end_src
+
+By the way, in Kitty’s settings, I’d like to enable a few font
+features and always keep ligatures.
+#+name: font-features
+#+begin_src nix
+disable_ligatures = "never";
+font_features = "Cascadia-Mono +onum +zero";
+#+end_src
+
+** Settings
+#+name: settings
+#+begin_src nix
+settings = {
+  <<bells>>
+  <<font-features>>
+  <<layout>>
+  <<visual>>
+  <<detect-urls>>
+  <<scrollback>>
+  <<kitty-mod>>
+};
+#+end_src
+
+There are a few things I’d like to set in Kitty’s settings. First are
+the bells. I want the audio bell to be active, as well as keeping the
+visual bell duration to a minimum, no need to linger on it.
+#+name: bells
+#+begin_src nix
+enable_audio_bell = true;
+visual_bell_duration = 0.1;
+#+end_src
+
+Visually speaking, I want Kitty to be somewhat transparent, and
+cursors to be blocks. I also want the tab bar to use the powerline
+style, and I want the mouse cursor to be quickly hidden.
+#+name: visual
+#+begin_src nix
+cursor_shape = "block";
+background_opacity = 0.7;
+tab_bar_style = "powerline";
+mouse_hide_wait = 1.0;
+#+end_src
+
+Detecting URLs is also a nice feature in Kitty, I can just click them
+to open them in their relevant app, mostly the web browser.
+#+name: detect-urls
+#+begin_src nix
+detect_urls = true;
+#+end_src
+
+By default, Kitty only allows scrolling back two thousand lines. I
+prefer a hundred thousand.
+#+name: scrollback
+#+begin_src nix
+scrollback_lines = "100000";
+#+end_src
+
+Lastly, let’s set Kitty’s mod key. In our case, it’s =Ctrl+Shift=
+pressed at the same time.
+#+name: kitty-mod
+#+begin_src nix
+kitty_mod = "ctrl+shift";
+#+end_src
+
+** Keybinds
+Now, my favourite part: keybinds! I’m a keyboard guy, the less I touch
+my mouse the better.
+#+name: keybindings
+#+begin_src nix
+keybindings = let
+  prefix = "kitty_mod+space";
+in {
+  <<make-keybinds(prefix="", keybinds=basic-tbl)>>
+  <<copy-paste>>
+  <<make-keybinds(prefix="s", keybinds=scrollback-tbl)>>
+  <<windows-extra>>
+  <<make-keybinds(prefix="w", keybinds=windows-tbl)>>
+  <<make-keybinds(prefix="tab", keybinds=tabs-tbl)>>
+  <<make-keybinds(prefix="f", keybinds=font-tbl)>>
+  <<make-keybinds(prefix="h", keybinds=hints-tbl)>>
+};
+#+end_src
+
+Below, you’ll see me use src_nix{${prefix}} quite a bit. This is just
+a way for me to refer to the keybind =kitty_mod+space=, meaning hitting
+=kitty_mod= and =space= at the same time. Keybinds can also be keychords.
+For insance you’ll see src_nix{"${prefix}>tab>shift+n"}. A key joined
+with another with a =+= means that both (or more) keys are to be hit at
+the same time, whilst =a>b>c= means to hit =a=, then =b=, then =c=. As such,
+src_nix{"${prefix}>tab>shift+n"} means pressing the generic prefix,
+then the Tab key, then uppercase /N/.
+
+But first, here are some basic keybinds only prefixed by the global
+prefix.
+#+name: basic-tbl
+| Key     | Command                |
+|---------+------------------------|
+| =space= | =command_palette=      |
+| =:=     | =kitty_shell overlay=  |
+| =u=     | =kitten unicode_input= |
+
+#+name: make-keybinds
+#+begin_src emacs-lisp :exports none :var keybinds=scrollback-tbl :var prefix="s" :cache yes
+(mapconcat (lambda (line)
+             (let* ((trim (lambda (val)
+                            (s-chop-prefix "="
+                                           (s-chop-suffix "=" val))))
+                    (key (concat "${prefix}>"
+                                 prefix
+                                 (if (string= "" prefix) "" ">")
+                                 (funcall trim (car line))))
+                    (command (funcall trim (cadr line))))
+               (format "\"%s\" = \"%s\";" key command)))
+           keybinds
+           "\n")
+#+end_src
+
+#+RESULTS[e84895c6597bb8d6e76f31771ac8be596d8ece88]: make-keybinds
+: "${prefix}>s>c" = "show_scrollback";
+: "${prefix}>s>t" = "scroll_line_down";
+: "${prefix}>s>s" = "scroll_line_up";
+: "${prefix}>s>end" = "scroll_end";
+: "${prefix}>s>home" = "scroll_home";
+: "${prefix}>s>page_down" = "scroll_page_down";
+: "${prefix}>s>page_up" = "scroll_page_up";
+
+*** Copy and Paste
+With all that said, let’s begin with two very simple keybinds: copy
+and paste. I keep these as-is mostly due to muscle memory.
+#+name: copy-paste
+#+begin_src nix
+"alt+c" = "copy_to_clipboard";
+"alt+v" = "paste_from_clipboard";
+#+end_src
+
+*** Scrollback
+Now, we can go onto scrollback control. They are all prefixed by
+src_nix{"${prefix}>s"}. Remember that I use =ctsr= instead of =hjkl=,
+hence the use of =t= and =s=.
+#+name: scrollback-tbl
+| Key after prefix | Command            |
+|------------------+--------------------|
+| =c=              | =show_scrollback=  |
+| =t=              | =scroll_line_down= |
+| =s=              | =scroll_line_up=   |
+| =end=            | =scroll_end=       |
+| =home=           | =scroll_home=      |
+| =page_down=      | =scroll_page_down= |
+| =page_up=        | =scroll_page_up=   |
+
+*** Window Management
+Now, something that is quite important to me: window management, or
+terminal multiplexing, whichever term you prefer. These keybinds are
+made to work with the stacks layout, so let’s set it first.
+#+name: layout
+#+begin_src nix
+enabled_layouts = "splits";
+#+end_src
+
+Now, I’ll just create a keybind without the same prefix as all the
+other keybinds:
+#+name: windows-extra
+#+begin_src nix
+"${prefix}>enter" = "new_window";
+#+end_src
+
+This simply follows my usual keybind =Super+Enter= to create a new
+terminal. This one creates a new window inside my current Kitty
+instance. Now, the following keybinds are all preceeded by
+src_nix{"${prefix}>w"}.
+
+#+name: windows-tbl
+| Key       | Command                    | Comment                             |
+|-----------+----------------------------+-------------------------------------|
+| =d=       | =close_window=             | As in "delete" the window           |
+| =o=       | =next_window=              | As in "other" window                |
+| =shift+o= | =previous_window=          |                                     |
+| =-=       | =launch --location=hsplit= | New window below                    |
+| =/=       | =launch --location=vsplit= | New window to the right             |
+| =c=       | =neighboring_window left=  | Move focus to the right             |
+| =t=       | =neighboring_window down=  |                                     |
+| =s=       | =neighboring_window up=    |                                     |
+| =r=       | =neighboring_window right= |                                     |
+| =shift+c= | =move_window left=         | Move the active window to the right |
+| =shift+t= | =move_window down=         |                                     |
+| =shift+s= | =move_window up=           |                                     |
+| =shift+r= | =move_window right=        |                                     |
+| =.=       | =start_resizing_window=    |                                     |
+| =1=       | =first_window=             |                                     |
+| =2=       | =second_window=            |                                     |
+| =3=       | =third_window=             |                                     |
+| =4=       | =fourth_window=            |                                     |
+| =5=       | =fifth_window=             |                                     |
+| =6=       | =sixth_window=             |                                     |
+| =7=       | =seventh_window=           |                                     |
+| =8=       | =eighth_window=            |                                     |
+| =9=       | =ninth_window=             |                                     |
+| =0=       | =tenth_window=             |                                     |
+
+*** Tabs
+Now, onto tabs. I use them quite a lot, both in Kitty and in Tmux.
+There’s nothing really special here, all keybinds are prefixed with
+src_nix{"${prefix}>tab"}.
+#+name: tabs-tbl
+| Key       | Command             |
+|-----------+---------------------|
+| =n=       | =next_tab=          |
+| =p=       | =previous_tab=      |
+| =c=       | =new_tab=           |
+| =q=       | =close_tab=         |
+| =shift+n= | =move_tab_backward= |
+| =shift+p= | =move_tab_forward=  |
+| =tab=     | =set_tab_title=     |
+
+*** Font Size
+Sometimes, being able to modify the terminal’s font size is a welcome
+feature, such as when screencasting. Again, nothing weird here, aside
+from me using =ctsr= instead of =hjkl=. Left/right is changing font size a
+tad, up/down changes it more quickly, and equals resets it. All
+keybinds are prefixed with src_nix{"${prefix}>f"}.
+#+name: font-tbl
+| Key     | Command                     |
+|---------+-----------------------------|
+| =equal= | =change_font_size all 0=    |
+| =c=     | =change_font_size all +1.0= |
+| =t=     | =change_font_size all +5.0= |
+| =s=     | =change_font_size all -5.0= |
+| =r=     | =change_font_size all -1.0= |
+
+*** Hints
+Kitty is quite helpful when trying to select stuff from its displayed
+text and acting onto it.
+#+name: hints-tbl
+| Key       | Command                                | Comment                   |
+|-----------+----------------------------------------+---------------------------|
+| =u=       | =open_url_with_hints=                  | Open a URL in the browser |
+| =h=       | =kitten hints=                         |                           |
+| =p=       | =kitten hints --type path --program -= |                           |
+| =shift+p= | =kitten hints --type path=             |                           |
+| =l=       | =kitten hints --type line --program -= |                           |
+| =w=       | =kitten hints --type word --program -= |                           |
+| =shift+h= | =kitten hints --type hash --program -= |                           |
+| =n=       | =kitten hints --type linenum=          |                           |
+| =y=       | =kitten hints --type hyperlink=        |                           |

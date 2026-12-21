@@ -314,8 +314,8 @@ add some eyecandy. My configuration isn’t all too complex or crazy.
 Here they are.
 
 #+name: swayfx-config-tbl
-| Configuration Name    | Value  | Explanation                                    |
-|-----------------------+--------+------------------------------------------------|
+| Configuration Name      | Value    | Explanation                                    |
+|-------------------------+----------+------------------------------------------------|
 | =blur=                  | =enable= | Add some blur behind transparent windows       |
 | =corner_radius=         | =10=     | Make window corners round, with a radius of 10 |
 | =shadows=               | =enable= | Enable some subtle shadows behind windows      |
@@ -341,8 +341,8 @@ do things manually. In Sway, this is simply a matter of a list of
 commands. Here they are.
 
 #+name: startup-tbl
-| Command                                                          | What it does                                      |
-|------------------------------------------------------------------+---------------------------------------------------|
+| Command                                                            | What it does                                      |
+|--------------------------------------------------------------------+---------------------------------------------------|
 | =pactl load-module module-switch-on-connect=                       | Switch to any new audio device when connected     |
 | =${pkgs.mpc}/bin/mpc stop=                                         | Stop any music playing on MPD                     |
 | =${pkgs.polkit_gnome}/libexec/polkit-gnome-authentication-agent-1= | Starts the Polkit agent for priviledge escalation |
@@ -404,8 +404,8 @@ xbacklight = "${pkgs.acpilight}/bin/xbacklight";
 
 Now, I can define the keys themselves.
 #+name: locked-keys-tbl
-| Key                   | Command                         |
-|-----------------------+---------------------------------|
+| Key                     | Command                           |
+|-------------------------+-----------------------------------|
 | =XF86AudioPlay=         | =${playerctl} play-pause=         |
 | =XF86AudioPause=        | =${playerctl} pause=              |
 | =XF86AudioStop=         | =${playerctl} stop=               |
@@ -466,8 +466,8 @@ people. By default, on the Qwerty-style keyboards, the numbers 1 to 0
 are on the numrow, but on the bépo layout, it’s symbols that are here
 by default. Here’s the equivalence table:
 #+name: ws-to-bepo-tbl
-| Workspace Number | Bépo Key       |
-|------------------+----------------|
+| Workspace Number | Bépo Key         |
+|------------------+------------------|
 |                1 | =quotedbl=       |
 |                2 | =guillemotleft=  |
 |                3 | =guillemotright= |

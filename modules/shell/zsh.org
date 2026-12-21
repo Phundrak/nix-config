@@ -1,0 +1,234 @@
+#+title: Zsh
+#+setupfile: ../headers
+
+* Zsh
+[[https://www.zsh.org/][Zsh]] (careful of the flashbang if you click on the link) is my main
+shell. I use it on every machine where I work interactively, so this
+is the shell that I configure the most. It works like Bash for most
+things, but it offers more tools for completion, history, and plugins.
+
+This module is a home-manager module. It configures ZSH through
+src_nix{programs.zsh}. Here’s the skeleton of the module.
+#+begin_src nix :tangle yes
+{
+  flake.modules.homeManager.zsh = {
+    config,
+    lib,
+    pkgs,
+    ...
+  }:
+    with lib; {
+      programs.zsh = let
+        eatIntegration = config.programs.emacs.enable;
+      in {
+        enable = true;
+        <<basic-options>>
+        <<autosuggestion>>
+        <<history>>
+        <<init-content>>
+        <<oh-my-zsh>>
+        <<plugins>>
+      };
+    };
+}
+#+end_src
+
+** Basic Options
+I set several options in the following code block:
+- src_nix{autocd} lets me go to a directory when I type only its name,
+  like in my Bash configuration.
+- src_nix{enableCompletion} loads the ZSH completion system.
+- src_nix{enableVteIntegration} lets VTE-based terminals know my
+  current directory. This way, a new terminal tab opens in the same
+  directory.
+- src_nix{historySubstringSearch} lets me search my history for the
+  commands that contain what I already typed.
+- src_nix{syntaxHighlighting} colors the command line while I type it.
+  A command that does not exist is red, for example.
+- src_nix{zsh-abbr} adds abbreviations to ZSH, like the ones that Fish
+  has. When I type an abbreviation and press space, ZSH expands it
+  into the full command.
+
+#+name: basic-options
+#+begin_src nix
+autocd = true;
+enableCompletion = true;
+enableVteIntegration = true;
+historySubstringSearch.enable = true;
+syntaxHighlighting.enable = true;
+zsh-abbr.enable = true;
+#+end_src
+
+** Autosuggestion
+ZSH can show a suggestion in gray after my cursor. I press the right
+arrow to accept it. The src_nix{strategy} option lists where ZSH looks
+for a suggestion, in order. First, ZSH looks for the command that
+followed my previous command the last time (=match_prev_cmd=). If it
+finds nothing, it asks the completion system (=completion=).
+#+name: autosuggestion
+#+begin_src nix
+autosuggestion = {
+  enable = true;
+  strategy = ["match_prev_cmd" "completion"];
+};
+#+end_src
+
+** History
+My history file is in the XDG data directory, and not in my home
+directory. The other options remove duplicates from my history, so it
+stays useful when I search it.
+- src_nix{ignoreDups} does not save a command if it is the same as the
+  previous one.
+- src_nix{ignoreAllDups} removes the older entry when a command
+  appears again.
+- src_nix{saveNoDups} does not write duplicates to the history file.
+- src_nix{findNoDups} skips duplicates when I search my history.
+- src_nix{ignoreSpace} does not save a command that starts with a
+  space. I use this for commands that I do not want to keep.
+#+name: history
+#+begin_src nix
+history = {
+  findNoDups = true;
+  ignoreAllDups = true;
+  ignoreDups = true;
+  ignoreSpace = true;
+  path = "${config.xdg.dataHome}/zsh/zsh_history";
+  saveNoDups = true;
+};
+#+end_src
+
+** Extra Initialization
+Home-manager writes the content of src_nix{initContent} into =.zshrc=.
+It is a list of strings, and I join them with src_nix{concatLines}.
+The first string is always present. The two others load only if the
+matching program is enabled.
+#+name: init-content
+#+begin_src nix
+initContent = with lib;
+  concatLines [
+    <<init-keybinds-and-completion>>
+    <<init-eat>>
+    <<init-jujutsu>>
+  ];
+#+end_src
+
+*** Keybindings and Completion Styling
+ZSH uses the Emacs keybindings, which is why I use =bindkey -e=. Then,
+=C-p= and =C-n= search the history for the commands that start with what I
+already typed.
+
+The src_nix{zstyle} lines change how the completion works. The first
+line makes the matching case-insensitive. A lowercase letter also
+matches its uppercase form.
+#+name: completion-case-insensitive
+#+begin_src zsh
+zstyle ':completion:*' matcher-list 'm:{a-z}={A-Za-z}'
+#+end_src
+
+The second line colors the completion list with the same colors as =ls=.
+#+name: completion-colours
+#+begin_src zsh
+zstyle ':completion:*' list-colors "''${(s.:.)LS_COLORS}"
+#+end_src
+
+The third line disables the default completion menu. The plugin
+fzf-tab needs this, because it shows its own menu.
+#+name: completion-disable-default-menu
+#+begin_src zsh
+zstyle ':completion:*' menu no
+#+end_src
+
+The fourth line shows a preview of the directory with =eza= when I
+complete a =cd= command with fzf-tab.
+#+name: completion-directory-preview
+#+begin_src zsh
+zstyle ':fzf-tab:complete:cd:*' fzf-preview '${config.programs.eza.package}/bin/eza $realpath'
+#+end_src
+
+#+name: init-keybinds-and-completion
+#+begin_src nix :noweb yes
+''
+  bindkey -e
+  bindkey '^p' history-search-backward
+  bindkey '^n' history-search-forward
+
+  # Completion styling
+  <<completion-case-insensitive>>
+  <<completion-colours>>
+  <<completion-disable-default-menu>>
+  <<completion-directory-preview>>
+''
+#+end_src
+
+*** Eat Integration
+Like in my Bash configuration, I load the integration of [[https://codeberg.org/akib/emacs-eat][Eat]], the
+terminal emulator of my Emacs. If Emacs is enabled and I run ZSH
+inside Eat, ZSH loads the integration script from the directory in
+=EAT_SHELL_INTEGRATION_DIR=.
+#+name: init-eat
+#+begin_src nix
+(strings.optionalString eatIntegration ''[ -n "$EAT_SHELL_INTEGRATION_DIR" ] && source "$EAT_SHELL_INTEGRATION_DIR/zsh"'')
+#+end_src
+
+*** Jujutsu Completion
+If Jujutsu is enabled, ZSH loads the completions that =jj= generates.
+The block runs =compinit= before it does this, so the completion system
+is ready.
+#+name: init-jujutsu
+#+begin_src nix
+(strings.optionalString config.programs.jujutsu.enable ''
+  autoload -U compinit
+  compinit
+  source <(jj util completion zsh)
+'')
+#+end_src
+
+** Oh My Zsh
+I do not use the whole [[https://ohmyz.sh/][Oh My Zsh]] framework. I only enable two of its
+plugins.
+- =dirhistory= lets me go back and forward in the list of directories
+  that I visited, with =M-left= and =M-right=.
+- =sudo= adds =sudo= at the start of my command line when I press =ESC=
+  twice.
+#+name: oh-my-zsh
+#+begin_src nix
+oh-my-zsh = {
+  enable = true;
+  plugins = [
+    "dirhistory"
+    "sudo"
+  ];
+};
+#+end_src
+
+** Plugins
+Two plugins are not in the home-manager options, so I fetch them from
+GitHub with src_nix{pkgs.fetchFromGitHub}. The hash makes sure Nix
+downloads the same files every time.
+- [[https://github.com/Aloxaf/fzf-tab][fzf-tab]] replaces the completion menu of ZSH with [[https://github.com/junegunn/fzf][fzf]]. I pin it to
+  the release =v1.2.0=.
+- [[https://github.com/hlissner/zsh-autopair][zsh-autopair]] closes brackets and quotes automatically when I type
+  the opening one. I pin it to a commit.
+#+name: plugins
+#+begin_src nix
+plugins = [
+  {
+    name = "fzf-tab";
+    src = pkgs.fetchFromGitHub {
+      owner = "Aloxaf";
+      repo = "fzf-tab";
+      rev = "v1.2.0";
+      sha256 = "sha256-q26XVS/LcyZPRqDNwKKA9exgBByE0muyuNb0Bbar2lY=";
+    };
+  }
+  {
+    name = "zsh-autopair";
+    src = pkgs.fetchFromGitHub {
+      owner = "hlissner";
+      repo = "zsh-autopair";
+      rev = "449a7c3d095bc8f3d78cf37b9549f8bb4c383f3d";
+      sha256 = "sha256-3zvOgIi+q7+sTXrT+r/4v98qjeiEL4Wh64rxBYnwJvQ=";
+    };
+  }
+];
+#+end_src

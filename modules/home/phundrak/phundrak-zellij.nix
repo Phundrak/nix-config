@@ -4,7 +4,6 @@ in {
   flake.modules.homeManager.phundrak-zellij = {lib, ...}: {
     imports = [m.zellij];
     home.shell.zellij = with lib; {
-      enable = true;
       clearDefaultKeybinds = true;
       useUnlockFirst = true;
       settings.copy_on_select = true;

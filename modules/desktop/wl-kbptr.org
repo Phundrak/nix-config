@@ -1,0 +1,77 @@
+#+title: wl-kbptr
+#+setupfile: ../headers
+
+* wl-kbptr
+[[https://github.com/moverest/wl-kbptr][wl-kbptr]] lets me control the mouse pointer from my keyboard on
+Wayland. It shows a grid of keys over the screen, and each key I press
+narrows down the area until the pointer is where I want to click. I
+rarely need it, but when I do, it saves me from reaching for the
+mouse. Here’s the skeleton of the =homeManager.wl-kbptr= module.
+#+begin_src nix :tangle yes
+{
+  flake.modules.homeManager.wl-kbptr = {
+    config,
+    lib,
+    pkgs,
+    ...
+  }:
+    with lib; let
+      <<let-bindings>>
+    in {
+      <<options>>
+      <<config>>
+    };
+}
+#+end_src
+
+** Helper Variables
+We need three variables. =configDir= is the directory of my XDG
+configuration, and =cfg= is a shorthand for the options of this module.
+=iniFormat= generates files in the INI format, which is the format of
+the configuration of wl-kbptr.
+#+name: let-bindings
+#+begin_src nix
+configDir = config.xdg.configHome;
+cfg = config.home.desktop.wl-kbptr;
+iniFormat = pkgs.formats.ini {};
+#+end_src
+
+** Options
+The module has only one option, under =home.desktop.wl-kbptr=. =config=
+takes any value that fits the INI format, so I don’t have to declare
+each setting of wl-kbptr here. The [[https://github.com/moverest/wl-kbptr/blob/main/config.example][example configuration]] of the
+project lists them all. For instance, =general.home_row_keys= sets the
+keys the grid uses.
+#+name: options
+#+begin_src nix
+options.home.desktop.wl-kbptr = {
+  config = mkOption {
+    inherit (iniFormat) type;
+    default = {};
+    description = ''
+      Options to add to the {file}`config` file. See
+      <https://github.com/moverest/wl-kbptr/blob/main/config.example>
+      for options.
+    '';
+    example = {
+      general = {
+        home_row_keys = "abcd";
+      };
+    };
+  };
+};
+#+end_src
+
+** Configuration
+The module installs wl-kbptr. Then, if =config= is not empty, it writes
+the settings to =wl-kbptr/config= in my XDG configuration directory. If
+it is empty, no file is written, and wl-kbptr uses its defaults.
+#+name: config
+#+begin_src nix
+config.home = {
+  packages = [pkgs.wl-kbptr];
+  file."${configDir}/wl-kbptr/config" = mkIf (cfg.config != {}) {
+    source = iniFormat.generate "wl-kbptr-config" cfg.config;
+  };
+};
+#+end_src

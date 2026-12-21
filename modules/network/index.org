@@ -1,0 +1,13 @@
+#+title: Network
+#+setupfile: ../headers
+
+* Network
+This directory holds the modules that connect my machines to a
+network, and to each other. Both of them are NixOS modules, and both
+are part of [[file:../lib/system-default.org][System Default]], so every host of mine gets them.
+
+The pages are:
+- [[file:networking.org][Networking]] sets the identity of a host on the network: its hostname,
+  host ID, and domain. It also configures NetworkManager and the
+  firewall.
+- [[file:tailscale.org][Tailscale]] connects all my machines together with a mesh VPN.

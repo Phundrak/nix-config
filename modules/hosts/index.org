@@ -1,0 +1,21 @@
+#+title: Hosts
+#+setupfile: ../headers
+
+* Hosts
+This directory holds one configuration per machine. A host module is
+quite short: it imports the modules the machine needs, then sets a few
+options. Almost all the real work happens in the other directories.
+
+I manage six hosts:
+| Host     | Role                                  |
+|----------+---------------------------------------|
+| [[file:marpa/index.org][marpa]]    | My main workstation                   |
+| [[file:gampo/index.org][gampo]]    | My ThinkPad X220                      |
+| [[file:pinetab2/index.org][pinetab2]] | My PineTab 2 tablet                   |
+| [[file:tilo/index.org][tilo]]     | My home server                        |
+| elcafe   | A server, with a second user, =creug= |
+| [[file:naromk3/index.org][naromk3]]  | A cloud server in Germany             |
+
+Each host has a =default.nix= and, for most of them, a
+=_hardware.nix= file with the hardware configuration NixOS generated.
+The underscore tells flake-parts not to import this file by itself.

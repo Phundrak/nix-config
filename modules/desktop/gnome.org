@@ -10,7 +10,7 @@ skeleton of the =nixos.gnome= module.
 {config, ...}: let
   m = config.flake.modules.nixos;
 in {
-  flake.modules.nixos.gnome = {
+  flake.modules.nixos.gnome = {lib, ...}: {
     imports = [m.xserver];
 
     <<display-manager>>
@@ -25,11 +25,15 @@ every host import both.
 
 ** Login and Session
 GDM is GNOME’s own display manager, paired here with the GNOME session
-itself.
+itself. The value =true= for GDM is made as a default here, because I
+may not use it on some machines and have some other module turn it
+off.
 #+name: display-manager
 #+begin_src nix
-config.services.displayManager.gdm.enable = true;
-config.services.desktopManager.gnome.enable = true;
+config.services = {
+  displayManager.gdm.enable = lib.mkDefault true;
+  desktopManager.gnome.enable = true;
+};
 #+end_src
 
 ** Extra GNOME Services

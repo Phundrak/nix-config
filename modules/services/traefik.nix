@@ -8,7 +8,6 @@
       cfg = config.mySystem.services.traefik;
     in {
       options.mySystem.services.traefik = {
-        enable = mkEnableOption "Enable Traefik";
         email = mkOption {
           type = types.str;
           default = "";
@@ -30,7 +29,8 @@
         };
       };
       config.services.traefik = {
-        inherit (cfg) enable dynamicConfigFile environmentFiles;
+        enable = true;
+        inherit (cfg) dynamicConfigFile environmentFiles;
         staticConfigOptions = {
           api.dashboard = true;
           log = {

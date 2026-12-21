@@ -12,10 +12,9 @@ in {
       m.sops-system
       m.kernel
       m.loader
-      # m.plymouth
+      m.plymouth
       m.noctalia-greeter
       m.fonts
-      # m.hyprland
       m.sway
       m.luciole
       m.gnome
@@ -23,7 +22,7 @@ in {
       m.bluetooth
       m.fingerprint
       m.corne
-      # m.disable-ibm-trackpoint
+      m.kanata
       m.opentablet
       m.sound
       m.i18n-input
@@ -43,7 +42,6 @@ in {
         systemd-boot = true;
       };
       dev.docker = {
-        enable = true;
         podman.enable = true;
         autoprune.enable = true;
       };
@@ -56,17 +54,8 @@ in {
         gc.automatic = true;
         nix-ld.enable = true;
       };
-      services = {
-        fwupd.enable = true;
-        ssh.enable = true;
-      };
-      users = {
-        root.disablePassword = true;
-        phundrak = {
-          enable = true;
-          trusted = true;
-        };
-      };
+      
+      users.root.disablePassword = true;
     };
 
     sops.secrets.extraHosts = {

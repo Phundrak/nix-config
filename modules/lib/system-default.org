@@ -1,0 +1,56 @@
+#+title: System Default
+#+setupfile: ../headers
+
+* System Default
+Some modules are on every machine I manage, whatever its role. I don’t
+want to list them in each host, so I regroup them in a bundle,
+=nixos.system-default=. A new host imports it and starts from a sane
+base. Here’s the skeleton of the module.
+#+begin_src nix :tangle yes
+{config, ...}: let
+  m = config.flake.modules.nixos;
+in {
+  flake.modules.nixos.system-default = {
+    <<imports>>
+    <<zsh>>
+  };
+}
+#+end_src
+
+** Imports
+The imports can be grouped by purpose:
+- The Nix daemon: the [[file:../nix-config.org][binary caches]] (=nix-cache-settings=) and the [[file:../packages/nix-settings.org][Nix
+  settings]].
+- The basics of the system: the [[file:../i18n/locale.org][locale]], the [[file:../misc.org][misc module]], the [[file:../packages/base.org][base
+  packages]], and [[file:../packages/nano.org][Nano]].
+- The network: [[file:../network/networking.org][networking]] and [[file:../network/tailscale.org][Tailscale]].
+- Some hardware: =rtkit=, the [[file:../hardware/firmware.org][firmware]], and the [[file:../hardware/input/trackball.org][trackball]] settings.
+- The accounts: my own and =root=. See [[file:../users/index.org][Users]].
+#+name: imports
+#+begin_src nix
+imports = [
+  m.nix-cache-settings
+  m.locale
+  m.misc
+  m.base-packages
+  m.nano
+  m.nix-settings
+  m.networking
+  m.tailscale
+  m.rtkit
+  m.firmware
+  m.trackball
+  m.system-account-phundrak
+  m.system-account-root
+];
+#+end_src
+
+** Zsh
+Lastly, the bundle enables Zsh on every system. The accounts use it as
+their shell, so NixOS needs it enabled. This used to live in the users
+module, and I moved it here as it is not conditional.
+#+name: zsh
+#+begin_src nix
+# from system/users/default.nix, unconditional
+programs.zsh.enable = true;
+#+end_src

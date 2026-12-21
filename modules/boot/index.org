@@ -1,0 +1,18 @@
+#+title: Boot
+#+setupfile: ../headers
+
+* Boot
+This directory holds everything that happens before my system reaches
+a login screen. It covers the bootloader, the kernel, and a few
+related pieces of the boot process.
+
+Each page documents one NixOS module:
+- [[file:loader.org][Loader]] sets up the bootloader.
+- [[file:kernel.org][Kernel]] picks the kernel package and the extra modules to load.
+- [[file:hardened.org][Hardened]] makes the system safer for my servers.
+- [[file:zfs.org][ZFS]] adds support for the ZFS filesystem.
+- [[file:plymouth.org][Plymouth]] displays the splash screen while the system boots.
+- [[file:noctalia-greeter.org][Noctalia Greeter]] is the login screen, which matches my desktop.
+
+All of these expose their options under =mySystem.boot= when they exist.
+A host imports the ones it needs and sets their options.

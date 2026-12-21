@@ -1,0 +1,220 @@
+#+title: NaroMk3
+#+setupfile: ../../headers
+
+* NaroMk3
+NaroMk3 is a cloud server in Germany, hosted by Hetzner. It has an AMD
+processor. Unlike my other hosts, it uses the server modules of the
+[[https://github.com/nix-community/srvos][srvos]] project, which I add as a flake input here. Like every host
+module, this one also imports the modules that the machine needs, then
+sets a few options.
+
+Here’s the skeleton of the module.
+#+begin_src nix :tangle default.nix
+{
+  config,
+  inputs,
+  ...
+}: let
+  m = config.flake.modules.nixos;
+in {
+  <<flake-input>>
+
+  flake.modules.nixos.naromk3 = {
+    <<imports>>
+
+    mySystem = {
+      <<my-system-boot>>
+      <<my-system-keymap>>
+      <<my-system-networking>>
+      <<my-system-packages>>
+      <<my-system-services>>
+      <<my-system-users>>
+    };
+
+    <<state-version>>
+  };
+}
+#+end_src
+
+** The Srvos Input
+The host module declares its own flake input, and does not rely on the
+main list of inputs. The input follows my =nixpkgs=, so srvos uses the
+same package set as the rest of my configuration.
+#+name: flake-input
+#+begin_src nix
+flake-file.inputs.srvos = {
+  url = "github:nix-community/srvos";
+  inputs.nixpkgs.follows = "nixpkgs";
+};
+#+end_src
+
+** Imports
+The list of imports has four groups. The generated hardware
+configuration is a file whose name starts with an underscore, so
+flake-parts does not import it by itself.
+#+name: imports
+#+begin_src nix
+imports = [
+  <<imports-srvos>>
+  <<imports-base>>
+  <<imports-boot>>
+  <<imports-services>>
+];
+#+end_src
+
+*** Srvos
+Three modules come from srvos:
+- =server= sets the defaults of a server, like no graphical session;
+- =hardware-hetzner-cloud= configures the virtual machine of the Hetzner
+  cloud;
+- =mixins-terminfo= installs the terminal descriptions that other
+  terminals need, so a remote shell works with them.
+#+name: imports-srvos
+#+begin_src nix
+inputs.srvos.nixosModules.server
+inputs.srvos.nixosModules.hardware-hetzner-cloud
+inputs.srvos.nixosModules.mixins-terminfo
+#+end_src
+
+*** Base
+The first file is the hardware configuration that NixOS generated.
+Every host also imports [[file:../../lib/system-default.org][System Default]], which brings the modules that
+all my machines share.
+#+name: imports-base
+#+begin_src nix
+./_hardware.nix
+m.system-default
+#+end_src
+
+*** Boot
+These modules set the [[file:../../boot/kernel.org][kernel]], with its [[file:../../boot/hardened.org][hardened]] variant, and the
+[[file:../../boot/loader.org][bootloader]].
+#+name: imports-boot
+#+begin_src nix
+m.kernel
+m.hardened
+m.loader
+#+end_src
+
+*** Services
+Three services run on this machine:
+- =docker= is the container engine;
+- =endlessh= listens on a port and keeps the connections of SSH scanners
+  open for as long as it can;
+- =ssh= is the SSH server.
+#+name: imports-services
+#+begin_src nix
+m.docker
+m.endlessh
+m.ssh
+#+end_src
+
+** Options
+The set src_nix{mySystem} holds the options of my own modules. Each
+block below matches a group of modules.
+
+*** Boot
+The processor is an AMD one. The machine boots with GRUB, installed on
+the disk =/dev/sdb=.
+#+name: my-system-boot
+#+begin_src nix
+boot = {
+  kernel.cpuVendor = "amd";
+  grub = {
+    enable = true;
+    device = "/dev/sdb";
+  };
+};
+#+end_src
+
+*** Keymap
+The keyboard layout is BÉPO, a French layout.
+#+name: my-system-keymap
+#+begin_src nix
+misc.keymap = "fr-bepo";
+#+end_src
+
+*** Networking
+The host name is =NaroMk3=. The host ID is an eight-digit hexadecimal
+number.
+
+The firewall opens six ports. The option applies each port to both TCP
+and UDP. See [[file:../../network/networking.org][Networking]] for the option. The ports serve:
+- Gitea over SSH (22);
+- HTTP (80) and HTTPS (443);
+#+name: my-system-networking
+#+begin_src nix
+networking = {
+  hostname = "NaroMk3";
+  id = "0003beef";
+  firewall = {
+    openPorts = [
+      22 # Gitea SSH
+      80 # HTTP
+      443 # HTTPS
+    ];
+  };
+};
+#+end_src
+
+*** Nix
+The garbage collector of Nix runs automatically.
+#+name: my-system-packages
+#+begin_src nix
+packages.nix.gc.automatic = true;
+#+end_src
+
+*** Services
+Only my user can log in over SSH, and only with a key. The server
+refuses passwords. Gitea uses the port 22 for its own SSH access, so
+the SSH server of the machine listens on the port 2222.
+#+name: my-system-services
+#+begin_src nix
+services = {
+  ssh = {
+    allowedUsers = ["phundrak"];
+    passwordAuthentication = false;
+    port = 2222; # port 22 will be used by Gitea
+  };
+};
+#+end_src
+
+*** Users
+I disable the password of =root=, as I do on every host. See [[file:../../users/root.org][Root]].
+#+name: my-system-users
+#+begin_src nix
+users.root.disablePassword = true;
+#+end_src
+
+** State Version
+This value is the NixOS release of the first install of this machine.
+NixOS uses it to choose the defaults for stateful data. I do not
+change it when I update the system. The comment below is the one that
+the NixOS installer wrote, and it is longer than on my other hosts.
+#+name: state-version
+#+begin_src nix
+# This option defines the first version of NixOS you have installed
+# on this particular machine, and is used to maintain compatibility
+# with application data (e.g. databases) created on older NixOS
+# versions.
+#
+# Most users should NEVER change this value after the initial
+# install, for any reason, even if you've upgraded your system to a
+# new NixOS release.
+#
+# This value does NOT affect the Nixpkgs version your packages and
+# OS are pulled from, so changing it will NOT upgrade your system -
+# see https://nixos.org/manual/nixos/stable/#sec-upgrading for how
+# to actually do that.
+#
+# This value being lower than the current NixOS release does NOT
+# mean your system is out of date, out of support, or vulnerable.
+#
+# Do NOT change this value unless you have manually inspected all
+# the changes it would make to your configuration, and migrated your
+# data accordingly.
+#
+# For more information, see `man configuration.nix` or
+# https://nixos.org/manual/nixos/stable/options#opt-system.stateVersion
+system.stateVersion = "25.05"; # Did you read the comment?
+#+end_src

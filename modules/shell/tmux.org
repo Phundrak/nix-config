@@ -1,0 +1,180 @@
+#+title: Tmux
+#+setupfile: ../headers
+
+* Tmux
+[[https://github.com/tmux/tmux][Tmux]] is a terminal multiplexer. It lets me run several shells in one
+terminal window, split them into panes, and detach from a session
+without stopping its programs. I can then reattach later, even from
+another terminal.
+
+This module is a home-manager module. It configures Tmux through
+src_nix{programs.tmux}, and it adds three options of its own. These
+options let a user define keybindings without writing raw Tmux
+configuration. Here’s the skeleton of the module.
+#+begin_src nix :tangle yes
+{
+  flake.modules.homeManager.tmux = {
+    pkgs,
+    lib,
+    config,
+    ...
+  }:
+    with lib; let
+      cfg = config.home.shell.tmux;
+      <<key-type>>
+    in {
+      <<options>>
+      config.programs.tmux = {
+        enable = true;
+        <<basic-settings>>
+        <<plugins>>
+        <<extra-config>>
+      };
+    };
+}
+#+end_src
+
+** Options
+The module adds three options under src_nix{home.shell.tmux}. This
+module only defines them. The user module that imports it gives them
+values. My own values are in =phundrak-tmux.nix=, in my home
+configuration.
+
+*** The Type of a Key
+A keybinding has two parts: the key itself, and the Tmux command that
+it runs. I describe them with a submodule, so Nix checks both parts.
+#+name: key-type
+#+begin_src nix
+keyType = types.submodule {
+  options = {
+    key = mkOption {
+      type = types.str;
+      example = "C-b";
+    };
+    action = mkOption {
+      type = types.str;
+      example = "resize-pane -Z";
+    };
+  };
+};
+#+end_src
+
+*** The Options Themselves
+- src_nix{bind} is an attribute set. Each name is a Tmux key table,
+  like =prefix= or =copy-mode-vi=, and each value is a list of keybindings
+  for this table.
+- src_nix{unbind} is a list. An entry is either a string, which
+  unbinds a key of the root table, or an attribute set from a key
+  table to a list of keys to unbind in this table.
+- src_nix{extraConfig} is a string of raw Tmux configuration, for
+  anything that these two options cannot express.
+#+name: options
+#+begin_src nix
+options.home.shell.tmux = with types; {
+  bind = mkOption {
+    type = attrsOf (listOf keyType);
+    default = {};
+    example = {
+      "prefix" = [
+        {
+          key = "C-r";
+          action = "resize-pane -R";
+        }
+      ];
+    };
+  };
+  unbind = mkOption {
+    type = listOf (either str (attrsOf (listOf str)));
+    default = [];
+  };
+  extraConfig = mkOption {
+    type = types.lines;
+    default = "";
+  };
+};
+#+end_src
+
+** Basic Settings
+These options are the ones that I want for every user of the module.
+- src_nix{baseIndex} starts the numbering of windows and panes at 1,
+  not 0. The key =1= is then the first window, which is easier to reach
+  on my keyboard.
+- src_nix{clock24} shows the clock in the 24-hour format.
+- src_nix{customPaneNavigationAndResize} makes home-manager add
+  keybindings to move between panes and to resize them.
+- src_nix{keyMode} uses the Vi keybindings in copy mode.
+- src_nix{mouse} lets me click on panes and windows, and scroll with
+  the wheel.
+- src_nix{newSession} creates a session if none exists when I attach.
+- src_nix{prefix} is the key that starts every Tmux command. I use
+  =M-space= (=Alt= and =Space=) instead of the default =C-b=, because it is
+  easier to press and does not clash with Emacs and with the shell.
+#+name: basic-settings
+#+begin_src nix
+baseIndex = 1;
+clock24 = true;
+customPaneNavigationAndResize = true;
+keyMode = "vi";
+mouse = true;
+newSession = true;
+prefix = "M-space";
+#+end_src
+
+** Plugins
+Home-manager installs these plugins from nixpkgs and loads them in
+Tmux.
+- =cpu= shows the CPU load and the temperature in the status bar.
+- =nord= applies the [[https://www.nordtheme.com/][Nord]] colors to Tmux.
+- =prefix-highlight= highlights the status bar when I press the prefix.
+- =resurrect= saves my sessions and restores them after a restart.
+- =sensible= sets default options that most users want.
+- =yank= copies the selection to the system clipboard.
+#+name: plugins
+#+begin_src nix
+plugins = with pkgs.tmuxPlugins; [
+  cpu
+  nord
+  prefix-highlight
+  resurrect
+  sensible
+  yank
+];
+#+end_src
+
+** Extra Configuration
+Home-manager writes src_nix{extraConfig} at the end of =tmux.conf=. I
+use it to turn my three options into Tmux commands.
+
+Two functions generate the commands.
+- src_nix{generateUnbind} writes one =unbind= command for each entry of
+  the list. If the entry is a string, the command is =unbind key=. If
+  the entry is an attribute set, the command is =unbind -T table key=
+  for each key of each table.
+- src_nix{generateBinds} writes one =bind -T table key action= command
+  for each keybinding of each table.
+
+The final text has three parts, in this order: my raw configuration,
+the unbinds, and the binds. The unbinds come before the binds, so I
+can remove a default key and give it a new action in the same
+configuration.
+#+name: extra-config
+#+begin_src nix
+extraConfig = let
+  generateBinds = concatLines (
+    mapAttrsToList (table: keys: concatMapStrings (key: "bind -T ${table} ${key.key} ${key.action}\n") keys) cfg.bind
+  );
+  generateUnbind =
+    concatMapStrings (
+      entry:
+        if builtins.isString entry
+        then "unbind ${entry}\n"
+        else concatStrings (mapAttrsToList (table: keys: concatMapStrings (key: "unbind -T ${table} ${key}\n") keys) entry)
+    )
+    cfg.unbind;
+in ''
+  ${cfg.extraConfig}
+
+  ${generateUnbind}
+  ${generateBinds}
+'';
+#+end_src

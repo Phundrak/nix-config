@@ -5,6 +5,7 @@ in {
     imports = [
       ./_hardware.nix
       m.system-default
+      m.system-account-creug
       m.sops-system
       m.kernel
       m.hardened
@@ -30,10 +31,7 @@ in {
         };
         zfs.pools = ["tank"];
       };
-      dev.docker = {
-        enable = true;
-        storage = "/tank/docker/";
-      };
+      dev.docker.storage = "/tank/docker/";
       misc.keymap = "fr";
       networking = {
         hostname = "elcafe";
@@ -41,26 +39,19 @@ in {
       };
       packages.nix.gc.automatic = true;
       services = {
-        endlessh.enable = true;
         ssh = {
-          enable = true;
           allowedUsers = ["phundrak"];
           passwordAuthentication = true;
         };
         traefik = {
-          enable = false;
           environmentFiles = [config.sops.secrets."elcafe/traefik/env".path];
           dynamicConfigFile = config.sops.secrets."elcafe/traefik/dynamic".path;
         };
       };
       users = {
         root.disablePassword = true;
-        phundrak = {
-          enable = true;
-          trusted = true;
-        };
         creug = {
-          enable = true;
+          extraGroups = ["docker"];
           sudo = true;
         };
       };

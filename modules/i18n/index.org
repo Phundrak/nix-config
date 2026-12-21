@@ -1,0 +1,13 @@
+#+title: Languages
+#+setupfile: ../headers
+
+* Languages
+This directory holds everything related to languages and regional
+settings. I write in several languages, so my keyboard needs to
+support more than one.
+
+There are two pages:
+- [[file:locale.org][Locale]] sets the language of my system and the format of dates,
+  currency, and paper sizes.
+- [[file:input.org][Input]] sets up how I type, including characters that aren’t on my
+  keyboard layout.

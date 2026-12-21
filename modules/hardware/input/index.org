@@ -1,0 +1,17 @@
+#+title: Input Devices
+#+setupfile: ../../headers
+
+* Input Devices
+This directory holds the modules for my input devices: the keyboard I
+type on, the pointing devices I use, and one device I would rather
+turn off. As with the rest of the [[file:../index.org][hardware modules]], a host only
+imports the ones that match what is plugged into it.
+
+The pages are:
+- [[file:corne.org][Corne Keyboard]] sets up my split ergonomic keyboard.
+- [[file:kanata.org][Kanata]] adds home-row mods to my ThinkPad’s built-in keyboard.
+- [[file:trackball.org][Trackball]] makes the middle click work on my trackballs.
+- [[file:opentablet.org][OpenTabletDriver]] adds support for my graphics tablet.
+
+All of them are NixOS modules, and each one is a short toggle that a
+host enables when it needs it.

@@ -7,7 +7,7 @@ hostname, host ID, domain, NetworkManager and the firewall — behind a
 single =mySystem.networking= namespace. Here’s the skeleton of the
 =nixos.networking= module.
 #+begin_src nix :tangle yes
-{...}: {
+{
   flake.modules.nixos.networking = {
     lib,
     config,

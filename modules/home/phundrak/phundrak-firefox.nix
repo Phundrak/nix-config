@@ -11,9 +11,9 @@ in {
         config = {
           editorcmd = "emacsclient -c";
           keyboardlayoutbase = "bepo";
-          keyboardlayoutforce = "true";
+          keyboardlayoutforce = true;
           hintchars = "auiectsr";
-          smothscroll = "true";
+          smoothscroll = true;
         };
         extraConfig = ''
           command openTwitchInMpv js -d@\

@@ -1,0 +1,658 @@
+#+title: Git
+#+setupfile: ../../headers
+
+* Git
+Git is the version control system everyone uses, so I can’t avoid it.
+I might primarily use [[file:jujutsu.org][Jujutsu]], but Git is its backend, and many
+projects still expect me to use Git directly. This Nix module only
+exists as a home module and is not available system-wide. Here’s the
+skeleton of the module:
+#+begin_src nix :tangle yes
+{
+  flake.modules.homeManager.git = {
+    lib,
+    config,
+    pkgs,
+    ...
+  }:
+    with lib; let
+      <<cfg-decl>>
+    in {
+      <<options>>
+
+      <<config>>
+    };
+}
+#+end_src
+
+** Options Declaration
+This module might be used by different users following my config, so
+I’ll make it configurable enough whilst keeping Git’s configuration
+opiniated.
+
+First, the options exposed by this module live under =home.dev.vcs.git=,
+so let’s declare =cfg= to reference the options easily in the =config=
+section later on. I also need =cfg-vcs=, which holds the options I share
+with Jujutsu on [[file:index.org][the VCS page]].
+#+name: cfg-decl
+#+begin_src nix
+cfg = config.home.dev.vcs.git;
+cfg-vcs = config.home.dev.vcs;
+#+end_src
+
+We can also create the skeleton of the module’s options.
+#+name: options
+#+begin_src nix
+options.home.dev.vcs.git = {
+  <<options-name-email>>
+  <<options-cliff>>
+  <<options-sendmail>>
+  <<options-browser>>
+  <<options-complete-config>>
+  <<options-emacs>>
+  <<options-merge-editor>>
+  <<options-public-key>>
+};
+#+end_src
+
+*** Identity
+Now, we have the options to declare. The first thing we want to know
+are the email and name of the user. They come from the shared options,
+so Git and Jujutsu agree on who I am.
+#+name: options-name-email
+#+begin_src nix
+name = mkOption {
+  type = types.str;
+  default = cfg-vcs.name;
+};
+email = mkOption {
+  type = types.str;
+  default = cfg-vcs.email;
+};
+#+end_src
+
+*** git-cliff
+Next, we’ll allow users of the module to activate [[https://git-cliff.org/][git-cliff]], a
+changelog generator. I might primarily use Jujutsu, but git-cliff is
+still quite useful.
+#+name: options-cliff
+#+begin_src nix
+cliff = mkEnableOption "enables git-cliff support";
+#+end_src
+
+*** Sending Emails
+With Git, it is possible to send commits as patches to a mailing list
+by email. However, it needs to know how. The =sendmail= options describe
+my mail server. It is enabled by default, and the port is 587.
+
+The user defaults to =null=, which means Git uses the email address of
+the module. The password is not in the configuration, of course.
+=passwordFile= is the path to a file that contains the password and
+nothing else, with no newline. The file can come from my secrets.
+#+name: options-sendmail
+#+begin_src nix
+sendmail = {
+  enable = mkOption {
+    type = types.bool;
+    default = true;
+  };
+  server = mkOption {
+    type = types.nullOr types.str;
+    default = "mail.phundrak.com";
+  };
+  user = mkOption {
+    type = types.nullOr types.str;
+    default = null;
+  };
+  encryption = mkOption {
+    type = types.enum ["tls" "ssl" "none"];
+    default = "none";
+  };
+  port = mkOption {
+    type = types.nullOr types.int;
+    default = 587;
+  };
+  passwordFile = mkOption {
+    type = types.nullOr types.path;
+    default = null;
+    description = ''
+      Path to a file containing the password necessary for authenticating
+      against the mailserver.
+
+      This file should contain the password only, with no newline.
+    '';
+  };
+};
+#+end_src
+
+*** Browser
+Git can open a web page, for instance to show help. This option sets
+which browser it uses. There is no default, so Git picks its own.
+#+name: options-browser
+#+begin_src nix
+browser = mkOption {
+  type = types.nullOr types.str;
+  example = "${pkgs.firefox}/bin/firefox";
+  default = null;
+};
+#+end_src
+
+*** Complete Configuration
+Some settings only make sense on a workstation, such as my editor or
+my merge tool. A server doesn’t need them. =completeConfig= turns them
+on.
+#+name: options-complete-config
+#+begin_src nix
+completeConfig = mkEnableOption "Complete configuration for workstations";
+#+end_src
+
+*** Emacs
+I use Emacs for almost everything, including Git. The integration is
+on if Emacs is enabled in my home configuration, and =pkg= is the Emacs
+package it uses.
+#+name: options-emacs
+#+begin_src nix
+emacs = {
+  integration = mkOption {
+    description = "enables Emacs integration";
+    type = types.bool;
+    default = config.programs.emacs.enable;
+  };
+  pkg = mkOption {
+    type = types.package;
+    default = config.programs.emacs.package;
+  };
+};
+#+end_src
+
+*** Merge Tool and Editor
+=mergeTool= is the tool Git runs to solve a conflict. I use =ediff=, which
+comes with Emacs. =editor= is the editor for commit messages. It
+defaults to the shared editor.
+#+name: options-merge-editor
+#+begin_src nix
+mergeTool = mkOption {
+  type = types.str;
+  default = "ediff";
+};
+editor = mkOption {
+  type = types.str;
+  default = cfg-vcs.editor;
+};
+#+end_src
+
+*** Signing Key
+I sign my commits with an SSH key. =publicKeyFile= is the path to its
+public part, taken from the shared options.
+#+name: options-public-key
+#+begin_src nix
+publicKeyFile = mkOption {
+  type = types.nullOr types.str;
+  default = cfg-vcs.publicKey.file;
+};
+#+end_src
+
+** Configuration
+Now, let’s configure Git. Everything below goes in =programs.git=,
+except git-cliff, which has its own program.
+#+name: config
+#+begin_src nix
+config = {
+  programs.git-cliff.enable = cfg.cliff;
+  programs.git = let
+    <<smtp-email>>
+  in {
+    enable = true;
+    <<ignores>>
+    <<signing>>
+    settings = {
+      <<set-user>>
+      <<set-look>>
+      <<set-core>>
+      <<set-status>>
+      <<set-diff>>
+      <<set-gpg>>
+      <<set-workflow>>
+      <<set-web>>
+      <<set-sendemail>>
+      <<set-magit>>
+      <<set-merge>>
+      <<set-forges>>
+      <<set-alias>>
+    };
+  };
+};
+#+end_src
+
+*** Email Address for SMTP
+If I didn’t set an SMTP user, Git uses my email address to log in to
+the mail server. We need this value in two places below, so let’s name
+it.
+#+name: smtp-email
+#+begin_src nix
+smtpEmail =
+  if (cfg.sendmail.user == null)
+  then cfg.email
+  else cfg.sendmail.user;
+#+end_src
+
+*** Global Gitignore
+These are the files Git always ignores, in every repository. First,
+dotenv files and direnv’s directories. Then, the files Emacs
+generates, such as backups, auto-saves, and byte-compiled files. After
+that come the Org mode files I don’t want in a repository, then some
+build outputs and archives, logs, and databases.
+#+name: ignores
+#+begin_src nix
+ignores = [
+  ".env"
+  ".direnv/"
+
+  "*~"
+  "\#*\#"
+  "*.elc"
+  "auto-save-list"
+  ".\#*"
+  "*_flymake.*"
+  "/auto/"
+  ".projectile"
+  ".dir-locals.el"
+
+  "# Org mode files"
+  ".org-id-locations"
+  "*_archive"
+
+  "*.out"
+  "*.o"
+  "*.so"
+
+  "# Archives"
+  "*.7zz"
+  "*.dmg"
+  "*.gz"
+  "*.iso"
+  "*.jar"
+  "*.rar"
+  "*.tar"
+  "*.zip"
+
+  "*.log"
+  "*.sqlite"
+
+  "dist/"
+];
+#+end_src
+
+*** Signing
+If I have a public key file, Git signs with SSH. Otherwise, it falls
+back to OpenPGP. Every commit is signed by default.
+#+name: signing
+#+begin_src nix
+signing = {
+  format =
+    if cfg.publicKeyFile != null
+    then "ssh"
+    else "openpgp";
+  key = cfg.publicKeyFile;
+  signByDefault = true;
+};
+#+end_src
+
+*** Personal Information
+Let’s set my name and my email address.
+#+name: set-user
+#+begin_src nix
+user = {
+  inherit (cfg) name email;
+};
+#+end_src
+
+*** Making Git Look Better
+First, let’s activate colors by default when we are in a terminal.
+Getting a raw list of things, like branches or tags, is /not nice/. So,
+let’s split these lists in columns when we can. Git also sorts tags
+alphabetically by default, so it shows version 11 before version 2.
+Sorting them by version fixes that.
+#+name: set-look
+#+begin_src nix
+color.ui = "auto";
+column.ui = "auto";
+tag.sort = "version:refname";
+#+end_src
+
+*** Core Settings
+These settings only apply on a workstation. Git compresses objects at
+the maximum level, uses my editor, fixes some whitespace errors, and
+reads the index in parallel to be faster.
+#+name: set-core
+#+begin_src nix
+core = mkIf cfg.completeConfig {
+  compression = 9;
+  inherit (cfg) editor;
+  whitespace = "fix,-indent-with-non-tab,trailing-space";
+  preloadindex = true;
+};
+#+end_src
+
+*** Status
+=git status= shows the current branch, and the number of stashed
+changes.
+#+name: set-status
+#+begin_src nix
+status = {
+  branch = true;
+  showStash = true;
+};
+#+end_src
+
+*** Better Diffing
+Git’s diffing algorithm evolved over time, but its default one did
+not.  Take this example, from [[https://blog.gitbutler.com/how-git-core-devs-configure-git/][this Gitbutler article]]:
+
+#+html: <ImgFigure src="/img/git/diff-default.png">Default git diff output</ImgFigure>
+
+Not really readable, I think you’ll agree. I mean, you can sort of see
+what happens, but really, we just moved the =h2= styling below the
+=.event= styling. Git seems to think otherwise. However, let’s turn on
+the =histogram= algorithm on:
+
+#+html: <ImgFigure src="/img/git/diff-histogram.png">git diff output with histogram algorithm</ImgFigure>
+
+The =histogram= algorithm gives much clearer diffs. For instance, it
+understands that I moved a block of code instead of deleting it and
+writing it again.
+
+I can go further. =colorMoved= colors the moved lines differently from
+the lines that changed.
+
+#+html: <ImgFigure src="/img/git/diff-moved.png">git diff output with histogram algorithm and specific colours for moved blocks</ImgFigure>
+
+=mnemonicPrefix= replaces the =a/= and =b/= prefixes with a letter that
+shows what Git compares: the (i)ndex, the (w)ork tree, a (c)ommit, or
+an (o)bject. =renames= set to =copy= detects file copies as well as
+renames. Finally, =interHunkContext= merges hunks that are less than ten
+lines apart.
+#+name: set-diff
+#+begin_src nix
+diff = {
+  algorithm = "histogram";
+  colorMoved = "plain";
+  mnemonicPrefix = true;
+  renames = "copy";
+  interHunkContext = 10;
+};
+#+end_src
+
+*** Signature Verification
+To verify SSH signatures, Git needs the list of allowed signers. This
+file lists the public keys of my machines, which I generate from the
+=keys/= directory of my user configuration.
+#+name: set-gpg
+#+begin_src nix
+gpg.ssh.allowedSignersFile = "${config.home.homeDirectory}/.ssh/allowed_signers";
+#+end_src
+
+*** Fetching, Pulling, Rebasing, and Pushing
+Let’s start with the default branch. New repositories use =main=.
+
+When I pull new commits, I don’t want a merge commit. I want to rebase
+my commits on what is new upstream.
+
+Git also refuses to rebase while my worktree is dirty. With
+=autoStash=, it stashes my changes before the rebase and restores them
+afterwards. While we’re at it, =autoSquash= squashes the commits that
+need it, and =updateRefs= updates the other branches of a stack. If I
+drop a commit by accident in an interactive rebase, =missingCommitsCheck=
+warns me.
+
+And oh, buggers, you have a merge conflict! =zdiff3= (for /zealous
+diff3/) adds some context to the conflict. It shows the incoming
+change and the change in =HEAD=, and also what the code was before
+either of them changed it.
+
+Finally, we may want to push our changes. With =push.default= set to
+=simple=, Git pushes the current branch to the branch with the same
+name on the remote. If the upstream branch doesn’t exist yet,
+=autoSetupRemote= creates it. =followTags= pushes my tags with the rest
+of my commits.
+
+The last setting is for typos. When I write a command that doesn’t
+exist, like =git pul=, Git suggests the right one and asks me if I want
+to run it.
+#+name: set-workflow
+#+begin_src nix
+init.defaultBranch = "main";
+pull.rebase = true;
+push = {
+  default = "simple";
+  autoSetupRemote = true;
+  followTags = true;
+};
+rebase = {
+  autoSquash = true;
+  autoStash = true;
+  missingCommitsCheck = "warn";
+  updateRefs = true;
+};
+help.autocorrect = "prompt";
+#+end_src
+
+*** Web Browser
+If I set a browser in the options, Git uses it.
+#+name: set-web
+#+begin_src nix
+web.browser = mkIf (cfg.browser != null) cfg.browser;
+#+end_src
+
+*** Sending Emails
+If =sendmail= is enabled, we pass the settings of my mail server to
+Git. Git also needs my password. If a password file exists, a
+credential helper reads it and gives the password to Git.
+#+name: set-sendemail
+#+begin_src nix
+sendemail = mkIf cfg.sendmail.enable {
+  smtpserver = cfg.sendmail.server;
+  smtpuser = smtpEmail;
+  smtpencryption = cfg.sendmail.encryption;
+  smtpserverport = cfg.sendmail.port;
+};
+credentials = mkIf (cfg.sendmail.passwordFile != null) {
+  "smtp://${smtpEmail}@${cfg.sendmail.server}:${toString cfg.sendmail.port}" = {
+    helper = "cat ${cfg.sendmail.passwordFile}";
+  };
+};
+#+end_src
+
+*** Magit
+[[https://magit.vc/][Magit]] is, in my opinion, the best Git client out there. It is quite
+transparent about the commands it runs, and it makes rebases a breeze.
+It can also talk to Git forges such as GitHub. These are the settings
+Magit recommends for that, and they only apply if the Emacs
+integration is on.
+#+name: set-magit
+#+begin_src nix
+magithub = mkIf cfg.emacs.integration {
+  online = true;
+  "status" = {
+    includeStatusHeader = true;
+    includePullRequestsSection = true;
+    includeIssuesSection = true;
+  };
+};
+#+end_src
+
+*** Merge
+I like to use Emacs for everything, so my merge tool is =ediff=. On a
+workstation, Git uses the tool from the options. The conflict style is
+=zdiff3=, as I explained above.
+
+The =ediff= command starts Emacs and runs a small piece of Emacs Lisp. It
+opens the merge with its ancestor, and saves the result when I quit.
+It only exists if the Emacs integration is on and the configuration
+is complete.
+#+name: set-merge
+#+begin_src nix
+merge = {
+  tool = mkIf cfg.completeConfig cfg.mergeTool;
+  conflictstyle = "zdiff3";
+};
+mergetool.ediff.cmd = mkIf (cfg.emacs.integration && cfg.completeConfig) "\"${cfg.emacs.pkg} --eval \" (progn (defun ediff-write-merge-buffer () (let ((file ediff-merge-store-file)) (set-buffer ediff-buffer-C) (write-region (point-min) (point-max) file) (message \\\"Merge buffer saved in: %s\\\" file) (set-buffer-modified-p nil) (sit-for 1))) (setq ediff-quit-hook 'kill-emacs ediff-quit-merge-hook 'ediff-write-merge-buffer) (ediff-merge-files-with-ancestor \\\"$LOCAL\\\" \\\"$REMOTE\\\" \\\"$BASE\\\" nil \\\"$MERGED\\\"))\"\"";
+#+end_src
+
+*** Git Forges
+First, my GitHub username. Then, some rewrites of URLs. Git adds my
+username to the HTTPS URLs of GitHub and of my Gitea instance, so I
+never have to type it. The advisory database of RustSec is an
+exception, as it is public and doesn’t need an account.
+
+The last ones are shortcuts. =pg:= is my GitHub account, =p:= is my
+Gitea account, =gh:= is GitHub, and =labs:= is my Gitea instance. For
+instance, =git clone gh:user/repo= expands to the full SSH URL.
+#+name: set-forges
+#+begin_src nix
+github.user = "phundrak";
+url = {
+  "https://phundrak@github.com" = {
+    insteadOf = "https://github.com";
+  };
+  "https://phundrak@labs.phundrak.com" = {
+    insteadOf = "https://labs.phundrak.com";
+  };
+  "https://github.com/RustSec/advisory-db" = {
+    insteadOf = "https://github.com/RustSec/advisory-db";
+  };
+  "git@github.com:Phundrak/" = {
+    insteadOf = "pg:";
+  };
+  "git@labs.phundrak.com/phundrak:" = {
+    insteadOf = "p:";
+  };
+  "git@github.com" = {
+    insteadOf = "gh:";
+  };
+  "git@labs.phundrak.com" = {
+    insteadOf = "labs:";
+  };
+};
+#+end_src
+
+*** Aliases
+Lastly, the aliases. There are many of them, so let’s go through them
+by group.
+#+name: set-alias
+#+begin_src nix
+alias = {
+  <<alias-add-branch>>
+  <<alias-commit-checkout>>
+  <<alias-remote>>
+  <<alias-rebase-rm>>
+  <<alias-submodule-stash>>
+  <<alias-misc>>
+};
+#+end_src
+
+**** Add and Branch
+=a= adds everything. =aca= and =acan= add everything and amend the last
+commit, the latter without changing its message. =ap= is for adding
+changes interactively, hunk by hunk. =b=, =bd=, and =bdd= handle branches.
+=bd= deletes a merged branch, and =bdd= deletes it no matter what.
+#+name: alias-add-branch
+#+begin_src nix
+a = "add --all";
+aca = "!git add --all && git commit --amend";
+acan = "!git add --all && git commit --amend --no-edit";
+ap = "add --patch";
+b = "branch";
+bd = "branch -d";
+bdd = "branch -D";
+#+end_src
+
+**** Commit and Checkout
+All my commit aliases sign the commit with =-S=. =ca= commits all tracked
+changes, =cm= takes the message from the command line, =cam= does both,
+and =can= keeps the previous message. For checkouts, =cob= creates a new
+branch, and =cod= goes to =develop=.
+#+name: alias-commit-checkout
+#+begin_src nix
+c = "commit -S";
+ca = "commit -Sa";
+can = "commit -Sa --no-edit";
+cm = "commit -Sm";
+cam = "commit -Sam";
+co = "checkout";
+cob = "checkout -b";
+cod = "checkout develop";
+#+end_src
+
+**** Clone, Fetch, Push, and Pull
+=cl1= is a shallow clone. =fp= fetches and prunes the branches that no
+longer exist on the remote. For pushes, I use =--force-with-lease=
+instead of =--force=, as it refuses to overwrite work I didn’t see.
+=pushall= and =pullall= (also =psl= and =pll=) run the command on each
+remote of the repository. =pb= pulls with a rebase.
+#+name: alias-remote
+#+begin_src nix
+cl = "clone";
+cl1 = "clone --depth 1";
+f = "fetch";
+fp = "fetch --prune";
+ps = "push";
+psf = "push --force-with-lease";
+pso = "push origin";
+psfo = "push --force-with-lease origin";
+pushall = "!git remote | xargs -L1 git push";
+psl = "!git remote | xargs -L1 git push";
+pullall = "!git remote | xargs -L1 git pull";
+pll = "!git remote | xargs -L1 git pull";
+pl = "pull";
+pb = "pull --rebase";
+#+end_src
+
+**** Rebase and Remove
+=rd= rebases on =develop=. The =rm= aliases remove files, with =f= for
+force and =d= for directories.
+#+name: alias-rebase-rm
+#+begin_src nix
+r = "rebase";
+ra = "rebase --abort";
+rc = "rebase --continue";
+rd = "rebase develop";
+ri = "rebase -i";
+rmf = "rm -f";
+rmd = "rm -r";
+rmdf = "rm -rf";
+#+end_src
+
+**** Submodules and Stash
+Submodules have the prefix =sm=, and the stash has the prefix =st=.
+=smuir= updates all submodules, recursively, and initialises them if
+needed.
+#+name: alias-submodule-stash
+#+begin_src nix
+sm = "submodule";
+sms = "submodule status";
+sma = "submodule add";
+smu = "submodule update";
+smui = "submodule update --init";
+smuir = "submodule update --init --recursive";
+st = "stash";
+stc = "stash clear";
+stp = "stash pop";
+stw = "stash show";
+#+end_src
+
+**** Everything Else
+=u= and =unstage= remove files from the index. =d= is a diff that ignores
+whitespace, =s= is the status, and =staged= shows what is in the index.
+=l= is a compact log of all branches, drawn as a graph. =upstream=
+pushes the current branch to =origin= and sets it as its upstream.
+#+name: alias-misc
+#+begin_src nix
+u = "reset --";
+d = "diff -w";
+l = "log --all --oneline --graph --decorate --pretty=format':%C(magenta)%h %C(white) %an %ar%C(auto) %D%n%s%n'";
+s = "status";
+staged = "diff --cached";
+upstream = "!git push -u origin HEAD";
+unstage = "reset --";
+#+end_src

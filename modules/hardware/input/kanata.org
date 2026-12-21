@@ -1,0 +1,143 @@
+#+title: Kanata
+#+setupfile: ../../headers
+
+* Kanata
+I love home-row mods. All my QMK and ZMK keyboards are configured to
+support them, with Super-Alt-Control-Shift on the left hand, and
+Shift-Control-Alt-Super on the right hand (plus AltGr above Alt). This
+is fine for my workstation, but I don’t always use these keyboards on
+my Thinkpad. [[https://github.com/jtroo/kanata][Kanata]] fixes that, as it allows me to redefine some keys
+of my Thinkpad’s built-in keyboard. Each home-row key sends its letter
+when I tap it, and a modifier when I hold it. Here’s the skeleton of
+the =nixos.kanata= module.
+#+begin_src nix :tangle yes
+{
+  flake.modules.nixos.kanata = {
+    services.kanata = {
+      enable = true;
+      keyboards.gampo = {
+        <<device>>
+
+        config = ''
+          <<defsrc>>
+          <<defvar>>
+          <<defalias>>
+          <<deflayer>>
+        '';
+      };
+    };
+  };
+}
+#+end_src
+
+The NixOS module sets up =uinput= and a hardened systemd unit for me. It
+starts at boot as =kanata-gampo.service=. Kanata only checks the
+keymap when the service starts, so a typo does not break the build.
+It shows up as an error in =journalctl -u kanata-gampo=.
+
+** Input Device
+Kanata only grabs the keyboard I give it. This is the internal
+keyboard of the ThinkPad, so my external keyboards are unaffected. The
+NixOS module writes this value as =linux-dev= in the generated =defcfg=
+block.
+#+name: device
+#+begin_src nix
+devices = ["/dev/input/by-path/platform-i8042-serio-0-event-kbd"];
+#+end_src
+
+** Source Keys
+=defsrc= lists the keys that kanata intercepts. The order of the keys
+must match every =deflayer=. The positions follow the ThinkPad keyboard,
+including the keys that are only on this model (=mute=, =wkup= and =lsgt=).
+#+name: defsrc
+#+begin_src lisp
+(defsrc
+       mute                                    prnt slck brk  ins       home pgup
+  esc  f1   f2   f3   f4   f5   f6   f7   f8   f9   f10  f11  f12  del  end  pgdn
+  grv  1    2    3    4    5    6    7    8    9    0    -    =    bspc
+  tab  q    w    e    r    t    y    u    i    o    p    [    ]
+  caps a    s    d    f    g    h    j    k    l    ;    '    \    ret
+  lsft lsgt z    x    c    v    b    n    m    ,    .    /    rsft
+  lctl wkup lmet lalt           spc            ralt menu rctl
+)
+#+end_src
+
+** Timings
+Two values control the feel of the home-row mods. A key held for
+longer than =ht= milliseconds counts as a hold. Pressing, releasing and
+pressing the same key again within =tt= milliseconds keeps the tap
+action active, so I can still hold a letter to repeat it.
+#+name: defvar
+#+begin_src lisp
+(defvar
+  tt 100 ;; tap-repress timeout
+  ht 200 ;; hold timeout
+)
+#+end_src
+
+** Home-Row Mods
+Each alias is a =tap-hold= with the letter as the tap action and a
+modifier as the hold action. Both hands use the same pattern, with
+=meta= (which I usually call Super), =alt=, =ctrl= and =shift= from the pinky
+to the index finger. I also put =ralt= on =w= and =o=, which gives me AltGr
+under the ring finger.
+#+name: aliases-tbl
+| Key | Modifier | Alias Name |
+|-----+----------+------------|
+| =a= | =lmet=   | =hma=      |
+| =s= | =lalt=   | =hms=      |
+| =d= | =lctl=   | =hmd=      |
+| =f= | =lsft=   | =hmf=      |
+| =w= | =ralt=   | =hmw=      |
+| =j= | =lsft=   | =hmj=      |
+| =k= | =lctl=   | =hmk=      |
+| =l= | =lalt=   | =hml=      |
+| =;= | =lmet=   | =hmm=      |
+| =o= | =ralt=   | =hmo=      |
+
+#+name: make-aliases
+#+begin_src emacs-lisp :exports none :var aliases=aliases-tbl :cache yes
+(mapconcat (lambda (line)
+             (format "%s (tap-hold $tt $ht %s %s)"
+                     (s-replace "=" "" (nth 2 line))
+                     (s-replace "=" "" (car line))
+                     (s-replace "=" "" (cadr line))))
+           aliases
+           "\n")
+#+end_src
+
+#+RESULTS[e6db0a107e677b82aacbe18da747c9053a85d7db]: make-aliases
+#+begin_example
+hma (tap-hold $tt $ht a lmet)
+hms (tap-hold $tt $ht s lalt)
+hmd (tap-hold $tt $ht d lctl)
+hmf (tap-hold $tt $ht f lsft)
+hmw (tap-hold $tt $ht w ralt)
+hmj (tap-hold $tt $ht j lsft)
+hmk (tap-hold $tt $ht k lctl)
+hml (tap-hold $tt $ht l lalt)
+hmm (tap-hold $tt $ht ; lmet)
+hmo (tap-hold $tt $ht o ralt)
+#+end_example
+#+name: defalias
+#+begin_src lisp :noweb yes
+(defalias
+  <<make-aliases()>>
+)
+#+end_src
+
+** Base Layer
+This is the only layer, so it is active by default. It is the same as
+=defsrc=, except that the aliases above replace the home-row keys.
+#+name: deflayer
+#+begin_src lisp
+(deflayer base-with-hm
+       mute                                    prnt slck brk  ins       home pgup
+  esc  f1   f2   f3   f4   f5   f6   f7   f8   f9   f10  f11  f12  del  end  pgdn
+  grv  1    2    3    4    5    6    7    8    9    0    -    =    bspc
+  tab  q    @hmw e    r    t    y    u    i    @hmo p    [    ]
+  caps @hma @hms @hmd @hmf g    h    @hmj @hmk @hml @hmm '    \    ret
+  lsft lsgt z    x    c    v    b    n    m    ,    .    /    rsft
+  lctl wkup lmet lalt           spc            ralt menu rctl
+)
+#+end_src

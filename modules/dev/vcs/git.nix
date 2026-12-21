@@ -7,15 +7,16 @@
   }:
     with lib; let
       cfg = config.home.dev.vcs.git;
+      cfg-vcs = config.home.dev.vcs;
     in {
       options.home.dev.vcs.git = {
-        email = mkOption {
-          type = types.str;
-          default = "lucien@phundrak.com";
-        };
         name = mkOption {
           type = types.str;
-          default = "Lucien Cartier-Tilet";
+          default = cfg-vcs.name;
+        };
+        email = mkOption {
+          type = types.str;
+          default = cfg-vcs.email;
         };
         cliff = mkEnableOption "enables git-cliff support";
         sendmail = {
@@ -45,7 +46,7 @@
             description = ''
               Path to a file containing the password necessary for authenticating
               against the mailserver.
-
+        
               This file should contain the password only, with no newline.
             '';
           };
@@ -73,11 +74,11 @@
         };
         editor = mkOption {
           type = types.str;
-          default = "${pkgs.emacs}/bin/emacsclient -c -a ${pkgs.emacs}/bin/emacs";
+          default = cfg-vcs.editor;
         };
         publicKeyFile = mkOption {
           type = types.nullOr types.str;
-          default = null;
+          default = cfg-vcs.publicKey.file;
         };
       };
 
@@ -93,7 +94,7 @@
           ignores = [
             ".env"
             ".direnv/"
-
+          
             "*~"
             "\#*\#"
             "*.elc"
@@ -103,15 +104,15 @@
             "/auto/"
             ".projectile"
             ".dir-locals.el"
-
+          
             "# Org mode files"
             ".org-id-locations"
             "*_archive"
-
+          
             "*.out"
             "*.o"
             "*.so"
-
+          
             "# Archives"
             "*.7zz"
             "*.dmg"
@@ -121,10 +122,10 @@
             "*.rar"
             "*.tar"
             "*.zip"
-
+          
             "*.log"
             "*.sqlite"
-
+          
             "dist/"
           ];
           signing = {
@@ -247,10 +248,10 @@
               psf = "push --force-with-lease";
               pso = "push origin";
               psfo = "push --force-with-lease origin";
-              pushall = "!git remote \vert{} xargs -L1 git push";
-              psl = "!git remote \vert{} xargs -L1 git push";
-              pullall = "!git remote \vert{} xargs -L1 git pull";
-              pll = "!git remote \vert{} xargs -L1 git pull";
+              pushall = "!git remote | xargs -L1 git push";
+              psl = "!git remote | xargs -L1 git push";
+              pullall = "!git remote | xargs -L1 git pull";
+              pll = "!git remote | xargs -L1 git pull";
               pl = "pull";
               pb = "pull --rebase";
               r = "rebase";

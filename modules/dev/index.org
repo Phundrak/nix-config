@@ -1,0 +1,28 @@
+#+title: Development Tools
+#+setupfile: ../headers
+
+* Development Tools
+This directory holds the tools I use to write code. Most of them are
+home-manager modules, which live under =home.dev=.
+
+Here is what you will find:
+- [[file:emacs/index.org][Emacs]] is my editor, and the biggest part of this configuration. It has
+  its own set of pages.
+- [[file:vcs/index.org][VCS]] regroups my version control tools, Git and Jujutsu.
+- [[file:qemu.org][QEMU]] lets me run virtual machines.
+- [[file:ai/index.org][AI]] holds the AI tools I use, such as Claude Code, OpenCode, and Ollama.
+
+The =dev.nix= file only imports the modules I always want on a
+development machine.
+#+begin_src nix :tangle dev.nix
+{config, ...}: let
+  m = config.flake.modules.homeManager;
+in {
+  flake.modules.homeManager.dev = {
+    imports = [
+      m.emacs
+      m.vcs
+    ];
+  };
+}
+#+end_src

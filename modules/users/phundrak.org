@@ -1,0 +1,114 @@
+#+title: Phundrak
+#+setupfile: ../headers
+
+* Phundrak
+This module declares my own system account. The [[file:../lib/system-default.org][System Default]] module
+imports it, so every host has it. Importing it creates the account,
+and my home directory then receives its configuration from [[file:../home/index.org][Home
+Configurations]].
+
+Here’s the skeleton of the module.
+#+begin_src nix :tangle yes
+{
+  flake.modules.nixos.system-account-phundrak = {
+    lib,
+    config,
+    pkgs,
+    ...
+  }:
+    with lib; let
+      cfg = config.mySystem.users.phundrak;
+    in {
+      <<options-phundrak>>
+
+      config = {
+        users.users.phundrak = {
+          <<user-identity>>
+          <<user-groups>>
+          <<user-shell-and-keys>>
+        };
+        <<nix-trusted-users>>
+      };
+    };
+}
+#+end_src
+
+** Options
+The module has one option,
+src_nix{mySystem.users.phundrak.extraGroups}. It is a list of group
+names that a host can add to my account. For example, a host with a
+phone or a tablet can add a group that only this device needs. The
+list is empty by default.
+#+name: options-phundrak
+#+begin_src nix
+options.mySystem.users.phundrak = {
+  extraGroups = mkOption {
+    type = types.listOf types.str;
+    default = [];
+    example = ["feedbackd"];
+  };
+};
+#+end_src
+
+** The Account
+*** Identity
+The account is a normal user, and not a system user. This gives it a
+home directory and a login shell. The description is my full name,
+which tools show for this account.
+#+name: user-identity
+#+begin_src nix
+isNormalUser = true;
+description = "Lucien Cartier-Tilet";
+#+end_src
+
+*** Groups
+My account is in these groups:
+#+name: groups-tbl
+| Group            | Reason                           |
+|------------------+----------------------------------|
+| =networkmanager= | to manage network connections    |
+| =wheel=          | to use =sudo=                    |
+| =dialout=        | to access serial ports           |
+| =plugdev=        | to access some removable devices |
+| =games=          | to run games                     |
+| =audio=          | to use sound devices             |
+| =input=          | to read input devices            |
+
+#+name: make-groups
+#+begin_src emacs-lisp :exports none :var groups=groups-tbl :cache yes
+(mapconcat (lambda (line) (s-replace "=" "\"" (car line)))
+  groups " ")
+#+end_src
+
+#+RESULTS[28f8e623a0ce150f53b854a026c174e96f22eb01]: make-groups
+: "networkmanager" "wheel" "dialout" "plugdev" "games" "audio" "input"
+
+The groups of the option src_nix{extraGroups} come after them.
+#+name: user-groups
+#+begin_src nix :noweb yes
+extraGroups =
+  [<<make-groups()>>]
+  ++ cfg.extraGroups;
+#+end_src
+
+*** Shell and SSH Keys
+My login shell is ZSH. The public SSH keys that can log in to this
+account are the files in =../home/phundrak/keys=. The module reads all
+the files of this directory, so adding a key is only a matter of adding
+a file.
+#+name: user-shell-and-keys
+#+begin_src nix
+shell = pkgs.zsh;
+openssh.authorizedKeys.keyFiles = lib.filesystem.listFilesRecursive ../home/phundrak/keys;
+#+end_src
+
+** Trusted by Nix
+A trusted user of Nix can do some things that other users cannot, like
+use binary caches that the system does not list. I am always a trusted
+user, on every host.
+#+name: nix-trusted-users
+#+begin_src nix
+nix.settings = {
+  trusted-users = ["phundrak"];
+};
+#+end_src

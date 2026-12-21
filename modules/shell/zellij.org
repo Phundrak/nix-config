@@ -1,0 +1,291 @@
+#+title: Zellij
+#+setupfile: ../headers
+
+* Zellij
+[[https://zellij.dev/][Zellij]] is a terminal multiplexer, like Tmux. It splits a terminal
+window into panes and tabs, and it keeps sessions alive when I close
+the terminal. It is written in Rust, and it has a layout system and a
+plugin system.
+
+This module is a home-manager module. It configures Zellij through
+src_nix{programs.zellij}, and it adds several options of its own under
+src_nix{home.shell.zellij}. Most of the code is there to let me write
+keybindings as Nix values, and not as raw KDL. Here’s the skeleton of
+the module.
+#+begin_src nix :tangle yes
+{
+  flake.modules.homeManager.zellij = {
+    pkgs,
+    lib,
+    config,
+    ...
+  }:
+    with lib; let
+      cfg = config.home.shell.zellij;
+      isEmpty = list: list == [];
+      <<keybind-type>>
+      <<convert-bind>>
+      <<keybinds-module>>
+      <<make-keybinds>>
+    in {
+      options.home.shell.zellij = let
+        jsonFormat = pkgs.formats.yaml {};
+      in {
+        <<options-general>>
+        <<options-plugins>>
+        <<options-keybinds>>
+      };
+      <<config-zellij>>
+    };
+}
+#+end_src
+
+** Keybindings
+Zellij reads its configuration from a KDL file. In this file, a
+keybinding is a node named =bind=. Its arguments are the keys, and its
+children are the actions that Zellij runs. These nodes are grouped by
+mode. This section turns Nix values into this structure.
+
+*** The Type of a Keybinding
+A keybinding has three options.
+- src_nix{bind} is the key, or the list of keys. Its value is the text
+  that Zellij expects after =bind=, like =Alt j=.
+- src_nix{actions} is an attribute set. Each name is a Zellij action,
+  and each value is the list of its arguments. If the list is empty,
+  the action has no argument.
+- src_nix{useUnlockFirst} tells the module to go back to the locked
+  mode after the actions. It only works if the global option
+  src_nix{useUnlockFirst} is also on.
+#+name: keybind-type
+#+begin_src nix
+keybind = {
+  options = {
+    bind = mkOption {
+      type = types.either types.str (types.listOf types.str);
+      example = "Alt j";
+      description = "Value used as a string after `bind` in zellij config";
+    };
+    actions = mkOption {
+      type = with types; let
+        allowed = oneOf [int str];
+      in
+        attrsOf (either (listOf allowed) allowed);
+      default = {};
+      example = {
+        SwitchToMode = ["normal"];
+        SwitchFocus = [];
+        PaneNameInput = [0];
+      };
+    };
+    useUnlockFirst = mkOption {
+      type = types.bool;
+      default = false;
+      description = ''
+        Go back to locked mode after the actions are done.
+
+        Only works when `config.home.shell.zellij.useUnlockFirst` is true.
+      '';
+    };
+  };
+};
+#+end_src
+
+*** Converting a Keybinding
+The function src_nix{convertBind} turns one keybinding into the
+structure that home-manager writes as KDL. The keys become the
+arguments of the =bind= node (=_args=), and the actions become its
+children (=_children=).
+
+For each action, the function checks its arguments. If the list is
+empty, the action is a node without argument. If not, the arguments
+are attached to the node.
+
+If both the global and the local src_nix{useUnlockFirst} are on, the
+function also adds the action src_nix{SwitchToMode} with the argument
+=locked= at the end of the actions.
+#+name: convert-bind
+#+begin_src nix
+convertBind = item: {
+  bind = let
+    useUnlockFirst = cfg.useUnlockFirst && item.useUnlockFirst;
+    children =
+      mapAttrsToList (action: args: let
+        actualArgs =
+          if isEmpty args
+          then {}
+          else {_args = lists.toList args;};
+      in {"${action}" = actualArgs;})
+      (item.actions
+        // (
+          if useUnlockFirst
+          then {SwitchToMode = ["locked"];}
+          else {}
+        ));
+  in {
+    _args = lists.toList item.bind;
+    _children = children;
+  };
+};
+#+end_src
+
+*** The Modes
+Zellij has several modes, and each mode has its own keybindings. I
+generate one option for each mode with src_nix{forEach}, so I do not
+write the same option thirteen times. Each option is a list of
+keybindings, and it is empty by default.
+#+name: keybinds-module
+#+begin_src nix
+keybindsModule = {
+  options = mergeAttrsList (forEach [
+      "normal"
+      "locked"
+      "resize"
+      "pane"
+      "move"
+      "tab"
+      "scroll"
+      "search"
+      "entersearch"
+      "renametab"
+      "renamepane"
+      "session"
+      "tmux"
+    ]
+    (x: {
+      "${x}" = mkOption {
+        type = types.listOf (types.submodule keybind);
+        default = [];
+      };
+    }));
+};
+#+end_src
+
+*** Building the Keybinds
+The function src_nix{makeKeybinds} converts the keybindings of every
+mode. It skips the modes that have no keybinding. If all modes are
+empty, it returns an empty set, so the module does not write an empty
+=keybinds= block.
+#+name: make-keybinds
+#+begin_src nix
+makeKeybinds = keybinds: let
+  values =
+    attrsets.concatMapAttrs (
+      mode: binds:
+        if (isEmpty binds)
+        then {}
+        else {
+          "${mode}"._children = lists.forEach binds convertBind;
+        }
+    )
+    keybinds;
+in
+  if values == {}
+  then {}
+  else {
+    keybinds = values;
+  };
+#+end_src
+
+** Options
+The module adds these options under src_nix{home.shell.zellij}.
+- src_nix{clearDefaultKeybinds} removes all the default keybindings of
+  Zellij, so only mine exist.
+- src_nix{settings} and src_nix{layouts} are free-form attribute sets.
+  They use the YAML type of nixpkgs, so they accept any value that
+  YAML accepts.
+- src_nix{extraSettings} is raw text that the module adds to
+  =config.kdl=.
+- src_nix{useUnlockFirst} turns on the Unlock-First behavior by
+  default, as I described above.
+#+name: options-general
+#+begin_src nix
+clearDefaultKeybinds = mkEnableOption "Clear default keybinds";
+settings = mkOption {
+  inherit (jsonFormat) type;
+  default = {};
+};
+layouts = mkOption {
+  inherit (jsonFormat) type;
+  default = {};
+};
+extraSettings = mkOption {
+  type = types.lines;
+  default = "";
+  description = ''
+    Extra configuration lines to add to `$XDG_CONFIG_HOME/zellij/config.kdl`
+  '';
+};
+useUnlockFirst = mkEnableOption "Use Unlock-First (non-colliding) behaviour by default";
+#+end_src
+
+The option src_nix{plugins} lists the plugins to load. Each plugin has
+a name, and it can also have a location and options.
+#+name: options-plugins
+#+begin_src nix
+plugins = mkOption {
+  type = types.listOf (types.submodule plugin);
+  default = {};
+  example = [
+    {name = "about";}
+    {
+      name = "filepicker";
+      location = "zellij:strider";
+      options = {
+        cwd = "/";
+      };
+    }
+  ];
+};
+#+end_src
+
+The option src_nix{keybinds} uses the module of the modes from above.
+This is where a user writes keybindings, mode by mode.
+#+name: options-keybinds
+#+begin_src nix
+keybinds = mkOption {
+  type = types.submodule keybindsModule;
+  default = {};
+  example = {
+    pane = [
+      {
+        bind = "c";
+        actions = [
+          {
+            action = "SwitchToMode";
+            args = ["renamepane"];
+          }
+          {
+            action = "PaneNameInput";
+            args = [0];
+          }
+        ];
+      }
+    ];
+  };
+};
+#+end_src
+
+** Configuration
+When the module is enabled, it gives its values to home-manager. The
+layouts and the extra text pass through. For the settings, the module
+starts from src_nix{settings}. If src_nix{clearDefaultKeybinds} is on,
+it adds the property =clear-defaults= to the =keybinds= block. Then it
+merges the keybindings that I defined with src_nix{recursiveUpdate}.
+#+name: config-zellij
+#+begin_src nix
+config.programs.zellij = {
+  enable = true;
+  inherit (cfg) layouts;
+  extraConfig = cfg.extraSettings;
+  settings = let
+    resetKeybinds =
+      if cfg.clearDefaultKeybinds
+      then {
+        keybinds._props.clear-defaults = true;
+      }
+      else {};
+    keybinds = makeKeybinds cfg.keybinds;
+  in
+    cfg.settings // (lib.recursiveUpdate resetKeybinds keybinds);
+};
+#+end_src

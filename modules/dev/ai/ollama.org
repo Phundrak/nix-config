@@ -1,0 +1,87 @@
+#+title: Ollama
+#+setupfile: ../../headers
+
+* Ollama
+Ollama lets me run language models on my own hardware. It is not as
+good as the models I use online (I wish), but it is mine, it works
+without an Internet connection, and I am in a way much less limited in
+what I can do with the models I have on my machine. Its setup is
+short, so let’s start with the skeleton of the home module.
+#+begin_src nix :tangle yes
+{
+  flake.modules.homeManager.ollama = {
+    config,
+    lib,
+    ...
+  }:
+    with lib; let
+      <<cfg-shorthand>>
+    in {
+      <<options>>
+
+      config = {
+        <<service>>
+        <<session-variable>>
+      };
+    };
+}
+#+end_src
+
+** Options
+The only thing that changes from one machine to another is the GPU.
+This module exposes it as =gpu=, under =home.dev.ai.ollama=. It accepts
+=rocm= for AMD cards, =cuda= for Nvidia cards, and =false= to force the CPU.
+The default is =null=, which lets the module choose by itself.
+#+name: options
+#+begin_src nix
+options.home.dev.ai.ollama.gpu = mkOption {
+  type = types.nullOr (types.enum [false "rocm" "cuda"]);
+  example = "rocm";
+  default = null;
+  description = "Which type of GPU should be used for hardware acceleration";
+};
+#+end_src
+
+I’ll declare =cfg= as a shorthand for these options.
+#+name: cfg-shorthand
+#+begin_src nix
+cfg = config.home.dev.ai.ollama;
+#+end_src
+
+** The Service
+Now, we can enable the Ollama service and give it the GPU type. The
+service listens on =0.0.0.0=, so other machines on my network can use it
+too. For instance, my laptop can use the GPU of my workstation (even
+when I’m not at home thanks to Tailscale).
+
+I also set three environment variables:
+- =OLLAMA_CONTEXT_LENGTH= sets the default context to 16384 tokens. The
+  default value is too small for coding tasks.
+- =OLLAMA_MAX_LOADED_MODELS= allows only one model in memory at a time.
+  My GPU doesn’t have enough VRAM for more, so if another model gets
+  loaded, any model already loaded gets unloaded first.
+- =OLLAMA_KEEP_ALIVE= unloads a model after ten minutes without use,
+  which frees the VRAM.
+
+#+name: service
+#+begin_src nix
+services.ollama = {
+  enable = true;
+  acceleration = cfg.gpu;
+  host = "0.0.0.0";
+  environmentVariables = {
+    OLLAMA_CONTEXT_LENGTH = "16384";
+    OLLAMA_MAX_LOADED_MODELS = "1";
+    OLLAMA_KEEP_ALIVE = "10m";
+  };
+};
+#+end_src
+
+** Session Variable
+Lastly, some tools need to know where Ollama is. They read the
+=OLLAMA_API_BASE= variable, so I set it from the host of the service.
+The port is the default one for Ollama, 11434.
+#+name: session-variable
+#+begin_src nix
+home.sessionVariables.OLLAMA_API_BASE = "http://${config.services.ollama.host}:11434/";
+#+end_src

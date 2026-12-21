@@ -30,8 +30,8 @@ package = pkgs.waydroid-nftables;
 
 And second, I add two packages to my global packages:
 #+name: system-packages-tbl
-| Package         | Why                                         |
-|-----------------+---------------------------------------------|
+| Package           | Why                                         |
+|-------------------+---------------------------------------------|
 | =waydroid-helper= | GUI with goodies to help me manage Waydroid |
 | =wl-clipboard=    | Clipboard sharing                           |
 

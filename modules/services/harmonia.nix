@@ -8,7 +8,6 @@
       cfg = config.mySystem.services.harmonia;
     in {
       options.mySystem.services.harmonia = {
-        enable = mkEnableOption "Harmonia Nix binary cache server";
         port = mkOption {
           type = types.port;
           default = 5000;
@@ -24,14 +23,12 @@
           description = "Paths to the signing keys to use for signing the cache.";
         };
       };
-      config = mkIf cfg.enable {
-        services.harmonia.cache = {
-          enable = true;
-          inherit (cfg) signKeyPaths;
-          settings = {
-            inherit (cfg) priority;
-            bind = "[::]:${toString cfg.port}";
-          };
+      config.services.harmonia.cache = {
+        enable = true;
+        inherit (cfg) signKeyPaths;
+        settings = {
+          inherit (cfg) priority;
+          bind = "[::]:${toString cfg.port}";
         };
       };
     };

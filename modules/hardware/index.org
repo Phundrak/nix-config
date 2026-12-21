@@ -1,0 +1,19 @@
+#+title: Hardware
+#+setupfile: ../headers
+
+* Hardware
+This directory holds the modules that depend on the hardware of a
+machine. A host only imports the ones that match its components, so
+my server doesn’t have to carry a fingerprint reader driver.
+
+The pages are:
+- [[file:amdgpu.org][AMD GPU]] sets up the drivers for AMD graphics cards.
+- [[file:sound.org][Sound]] configures audio.
+- [[file:bluetooth.org][Bluetooth]] enables Bluetooth.
+- [[file:firmware.org][Firmware]] installs the firmware some devices need.
+- [[file:fingerprint.org][Fingerprint]] supports fingerprint readers.
+- [[file:pinetab2.org][PineTab 2]] gathers the specific settings of my tablet.
+
+The =input/= directory holds my input devices: my [[file:input/corne.org][Corne keyboard]], my
+[[file:input/trackball.org][trackball]], my [[file:input/opentablet.org][graphics tablet]], and [[file:input/kanata.org][Kanata]], which remaps the keys of my
+ThinkPad’s built-in keyboard.

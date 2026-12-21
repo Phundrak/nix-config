@@ -101,8 +101,8 @@ the font I am using (see [[file:theme.md#fonts][Theme » Fonts]]).
 
 #+name: modeline-format
 #+caption: Formatters for the modeline
-| Formatter      | What it does                                          | Command? |
-|----------------+-------------------------------------------------------+----------|
+| Formatter        | What it does                                          | Command? |
+|------------------+-------------------------------------------------------+----------|
 | ~%g~             | Display list of groups                                |          |
 | ~%W~             | Display list of windows in the current group and head |          |
 | ~^>~             | Rest of the modeline align to the right               |          |

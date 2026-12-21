@@ -77,7 +77,7 @@
       (config.flake.lib.mkNixos "x86_64-linux" "gampo")
       (config.flake.lib.mkNixos "x86_64-linux" "tilo")
       (config.flake.lib.mkNixos "x86_64-linux" "elcafe")
-      (config.flake.lib.mkNixos "x86_64-linux" "NaroMk3")
+      (config.flake.lib.mkNixos "x86_64-linux" "naromk3")
       (config.flake.lib.mkPinetab "x86_64-linux" config.flake.modules.nixos.pinetab2-gnome)
     ];
     flake.homeConfigurations = lib.mkMerge [
@@ -86,14 +86,25 @@
       (config.flake.lib.mkHome "x86_64-linux" "phundrak" "tilo")
       (config.flake.lib.mkHome "x86_64-linux" "phundrak" "elcafe")
       (config.flake.lib.mkHome "x86_64-linux" "creug" "elcafe")
-      (config.flake.lib.mkHome "x86_64-linux" "phundrak" "NaroMk3")
+      (config.flake.lib.mkHome "x86_64-linux" "phundrak" "naromk3")
       (config.flake.lib.mkHome "aarch64-linux" "phundrak" "pinetab2")
     ];
     perSystem = {
       pkgs,
       system,
+      lib,
       ...
-    }: {
+    }: let
+      project-tangle = pkgs.writeShellApplication {
+        name = "project-tangle";
+        runtimeInputs = [pkgs.emacs-nox];
+        text = "emacs -Q --script tangle.el";
+      };
+      mkApp = drv: {
+        type = "app";
+        program = lib.getExe drv;
+      };
+    in {
       formatter = pkgs.alejandra;
       devShells.default = pkgs.mkShell {
         buildInputs = with pkgs; [
@@ -105,6 +116,7 @@
           pnpm
         ];
       };
+      apps.project-tangle = mkApp project-tangle;
     };
   };
 }

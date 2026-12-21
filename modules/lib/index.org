@@ -1,0 +1,16 @@
+#+title: Common Lib
+#+setupfile: ../headers
+
+* Common Lib
+This directory holds the pieces that other modules share. Most of them
+are not modules a host enables. Instead, they live in my flake’s =lib=
+and any module can use them. The exception is System Default, which
+every host imports.
+
+Here is what is in it:
+- [[file:commands.org][Commands]] defines the commands I use often, like launching a terminal.
+  The same commands are used in all my desktop configuration files.
+- [[file:nord.org][Nord Palette]] declares the colours of the Nord theme. This way, I only
+  have to write each colour once.
+- [[file:system-default.org][System Default]] regroups the modules every system of mine imports, so
+  a new host starts from a sane base.

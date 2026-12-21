@@ -1,0 +1,57 @@
+#+title: Root
+#+setupfile: ../headers
+
+* Root
+The root account exists on every NixOS machine, so I do not create it.
+This module only configures it. Its name is
+src_nix{system-account-root}, and the [[file:../lib/system-default.org][System Default]] module imports it
+on every host.
+
+Here’s the skeleton of the module.
+#+begin_src nix :tangle yes
+{
+  flake.modules.nixos.system-account-root = {
+    lib,
+    config,
+    pkgs,
+    ...
+  }:
+    with lib; let
+      cfg = config.mySystem.users.root;
+    in {
+      <<option-disable-password>>
+      config = {
+        users.users.root = {
+          <<root-password>>
+          <<root-shell>>
+        };
+      };
+    };
+}
+#+end_src
+
+** Disabling the Password
+The option src_nix{mySystem.users.root.disablePassword} controls the
+password of root. It is off by default, and each host decides. All my
+hosts turn it on in their own configuration.
+#+name: option-disable-password
+#+begin_src nix
+options.mySystem.users.root.disablePassword = mkEnableOption "Disables root password";
+#+end_src
+
+When the option is on, I set the hashed password of root to =*=. This is
+not a valid hash, so no password matches it, and nobody can log in as
+root with a password. When the option is off, I do not set the
+password, and NixOS keeps its usual behavior.
+#+name: root-password
+#+begin_src nix
+hashedPassword = mkIf cfg.disablePassword "*";
+#+end_src
+
+** Shell
+The login shell of root is ZSH, like my own account. This way, I have
+the same shell when I switch to root.
+#+name: root-shell
+#+begin_src nix
+shell = pkgs.zsh;
+#+end_src

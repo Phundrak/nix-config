@@ -256,7 +256,7 @@ their CPU architecture, and which users are present on the system.
 | gampo    | x86_64-linux  | phundrak        | Thinkpad x220    |
 | tilo     | x86_64-linux  | phundrak        | Home Server      |
 | elcafe   | x86_64-linux  | phundrak, creug | Server           |
-| NaroMk3  | x86_64-linux  | phundrak        | Cloud Server     |
+| naromk3  | x86_64-linux  | phundrak        | Cloud Server     |
 | pinetab2 | aarch64-linux | phundrak        | PineTab 2 tablet |
 
 #+name: make-hosts
@@ -273,12 +273,12 @@ their CPU architecture, and which users are present on the system.
  "\n")
 #+end_src
 
-#+RESULTS[f5f8b3a89622e7526a83cbf722c4b7c77ff7bd86]: make-hosts
+#+RESULTS[f5280e42eb76a7e34683d2eadc79625913caa248]: make-hosts
 : (config.flake.lib.mkNixos "x86_64-linux" "marpa")
 : (config.flake.lib.mkNixos "x86_64-linux" "gampo")
 : (config.flake.lib.mkNixos "x86_64-linux" "tilo")
 : (config.flake.lib.mkNixos "x86_64-linux" "elcafe")
-: (config.flake.lib.mkNixos "x86_64-linux" "NaroMk3")
+: (config.flake.lib.mkNixos "x86_64-linux" "naromk3")
 
 #+name: make-home
 #+begin_src emacs-lisp :exports none :var hosts=table-hosts :cache yes
@@ -298,13 +298,13 @@ their CPU architecture, and which users are present on the system.
  "\n")
 #+end_src
 
-#+RESULTS[301fccb07591fffc8d7bdfd7d2958602150aa688]: make-home
+#+RESULTS[2a903af8754d0f9cd775966100ddd2f149033c70]: make-home
 : (config.flake.lib.mkHome "x86_64-linux" "phundrak" "marpa")
 : (config.flake.lib.mkHome "x86_64-linux" "phundrak" "gampo")
 : (config.flake.lib.mkHome "x86_64-linux" "phundrak" "tilo")
 : (config.flake.lib.mkHome "x86_64-linux" "phundrak" "elcafe")
 : (config.flake.lib.mkHome "x86_64-linux" "creug" "elcafe")
-: (config.flake.lib.mkHome "x86_64-linux" "phundrak" "NaroMk3")
+: (config.flake.lib.mkHome "x86_64-linux" "phundrak" "naromk3")
 : (config.flake.lib.mkHome "aarch64-linux" "phundrak" "pinetab2")
 
 This translates into this Nix code.
@@ -326,13 +326,27 @@ to date and misses some packages I rely on to work on my dotfiles.
 Namely, these are =nh= (which I mentioned above), Jujutsu, =jj-cz= (a
 Commitizen alternative for Jujutsu I’m working on), =sops= to edit my
 secrets, and Git itself as a fallback.
+
+I also have the =project-tangle= app, which allows me to tangle all my
+=.org= files at once.
 #+name: devshell
 #+begin_src nix
 perSystem = {
   pkgs,
   system,
+  lib,
   ...
-}: {
+}: let
+  project-tangle = pkgs.writeShellApplication {
+    name = "project-tangle";
+    runtimeInputs = [pkgs.emacs-nox];
+    text = "emacs -Q --script tangle.el";
+  };
+  mkApp = drv: {
+    type = "app";
+    program = lib.getExe drv;
+  };
+in {
   formatter = pkgs.alejandra;
   devShells.default = pkgs.mkShell {
     buildInputs = with pkgs; [
@@ -344,6 +358,7 @@ perSystem = {
       pnpm
     ];
   };
+  apps.project-tangle = mkApp project-tangle;
 };
 #+end_src
 

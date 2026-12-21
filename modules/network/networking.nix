@@ -1,4 +1,4 @@
-{...}: {
+{
   flake.modules.nixos.networking = {
     lib,
     config,
@@ -31,7 +31,7 @@
       config.networking.hostFiles = cfg.hostFiles;
       options.mySystem.networking.wifi.disablePowersave = mkEnableOption ''
         Disables powersave for Wifi.
-
+      
           Used mainly for the PineTab2, as leaving WiFi powersave with the bes2600 can cause stability issues.
       '';
       config.networking.networkmanager = {

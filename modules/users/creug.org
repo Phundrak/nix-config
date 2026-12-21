@@ -1,0 +1,121 @@
+#+title: Creug
+#+setupfile: ../headers
+
+* Creug
+This module declares the system account of =creug=, the second user of
+=elcafe=. Only =elcafe= imports it, so no other host has this account.
+Importing it creates the account.
+
+Here’s the skeleton of the module.
+#+begin_src nix :tangle yes
+{
+  flake.modules.nixos.system-account-creug = {
+    lib,
+    config,
+    pkgs,
+    ...
+  }:
+    with lib; let
+      cfg = config.mySystem.users.creug;
+    in {
+      <<options-creug>>
+
+      config = {
+        users.users.creug = {
+          <<user-identity>>
+          <<user-groups>>
+          <<user-shell-and-keys>>
+        };
+        <<nix-trusted-users>>
+      };
+    };
+}
+#+end_src
+
+** Options
+The module has three options under src_nix{mySystem.users.creug}.
+- src_nix{extraGroups} is a list of group names that a host can add to
+  this account. The list is empty by default. =elcafe= uses it to add
+  the group of Docker.
+- src_nix{sudo} makes the user a superuser. It adds the user to the
+  group =wheel=.
+- src_nix{trusted} marks the user as trusted by Nix. Its default value
+  follows src_nix{sudo}, so a superuser is trusted unless I say
+  otherwise.
+#+name: options-creug
+#+begin_src nix
+options.mySystem.users.creug = {
+  extraGroups = mkOption {
+    type = types.listOf types.str;
+    default = [];
+    example = ["docker"];
+  };
+  sudo = mkEnableOption "Make the user a superuser";
+  trusted = mkOption {
+    description = "Mark the user as trusted by Nix";
+    default = cfg.sudo;
+    example = true;
+  };
+};
+#+end_src
+
+** The Account
+*** Identity
+The account is a normal user, and not a system user. This gives it a
+home directory and a login shell. The description is the full name
+that tools show for this account.
+#+name: user-identity
+#+begin_src nix
+isNormalUser = true;
+description = "Greg";
+#+end_src
+
+*** Groups
+The user is in these groups:
+#+name: groups-tbl
+| Group            | Reason                        |
+|------------------+-------------------------------|
+| =networkmanager= | to manage network connections |
+| =dialout=        | to access serial ports        |
+| =input=          | to read input devices.        |
+
+#+name: make-groups
+#+begin_src emacs-lisp :exports none :var groups=groups-tbl :cache yes
+(mapconcat (lambda (line) (s-replace "=" "\"" (car line)))
+  groups " ")
+#+end_src
+
+#+RESULTS[92f77c8c264dc6d0728508590e5e105cfc92d624]: make-groups
+: "networkmanager" "dialout" "input"
+
+If src_nix{sudo} is on, the user is also in =wheel=, the group that can
+use =sudo=. The groups of the option src_nix{extraGroups} come last.
+#+name: user-groups
+#+begin_src nix :noweb yes
+extraGroups =
+  [<<make-groups()>>]
+  ++ lists.optional cfg.sudo "wheel"
+  ++ cfg.extraGroups;
+#+end_src
+
+*** Shell and SSH Keys
+The login shell is ZSH. The public SSH keys that can log in to this
+account are the files in =../home/creug/keys=. The module reads all
+the files of this directory, so adding a key is only a matter of adding
+a file.
+#+name: user-shell-and-keys
+#+begin_src nix
+shell = pkgs.zsh;
+openssh.authorizedKeys.keyFiles = lib.filesystem.listFilesRecursive ../home/creug/keys;
+#+end_src
+
+** Trusted by Nix
+A trusted user of Nix can do some things that other users cannot, like
+use binary caches that the system does not list. If src_nix{trusted} is
+on, the module adds =creug= to the setting =trusted-users=.
+#+name: nix-trusted-users
+#+begin_src nix
+nix.settings = mkIf cfg.trusted {
+  trusted-users = ["creug"];
+};
+#+end_src

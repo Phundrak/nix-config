@@ -1,5 +1,5 @@
 #+title: Picom (Compton) Configuration
-#+setupfile: headers
+#+setupfile: ../headers
 #+PROPERTY: header-args:conf :exports code :mkdirp yes :tangle ~/.config/picom/picom.conf
 
 * Picom (deprecated)
@@ -166,8 +166,8 @@ These values control the opacity change between steps while fading in
 and out.
 
 | Default value | ~0.028~ (fade-in), ~0.03~ (fade-out) |
-| Min value     | ~0.01~                             |
-| Max value     | ~1.0~                              |
+| Min value     | ~0.01~                               |
+| Max value     | ~1.0~                                |
 
 #+BEGIN_SRC conf
 fade-in-step = 0.25;

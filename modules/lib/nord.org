@@ -1,0 +1,67 @@
+#+title: Nord Palette
+#+setupfile: ../headers
+
+* Nord Palette
+I use the [[https://www.nordtheme.com/][Nord]] palette for most of my desktop. Instead of writing the
+same hexadecimal colors in each configuration file, I declare them
+once in my flake’s =lib=. Any module can then read them from
+src_nix{flake.lib.theme.nord}.
+
+Each color is a string without the leading =#=. This way, a module can
+add the prefix it needs. Here’s the skeleton of the palette.
+#+begin_src nix :tangle yes
+{
+  flake.lib.theme.nord = {
+    <<polar-night>>
+    <<snow-storm>>
+    <<frost>>
+    <<aurora>>
+  };
+}
+#+end_src
+
+** Polar Night
+The four darkest colors, from =nord0= to =nord3=. They are the backgrounds
+of the palette, from the darkest to the lightest. =nord0= is the main
+background color.
+#+name: polar-night
+#+begin_src nix
+nord0 = "2e3440";
+nord1 = "3b4252";
+nord2 = "434c5e";
+nord3 = "4c566a";
+#+end_src
+
+** Snow Storm
+The three light colors, from =nord4= to =nord6=. They are used for text,
+and for the backgrounds of light themes.
+#+name: snow-storm
+#+begin_src nix
+nord4 = "d8dee9";
+nord5 = "e5e9f0";
+nord6 = "eceff4";
+#+end_src
+
+** Frost
+The four blue colors, from =nord7= to =nord10=. They are the accents of
+the palette, from a gray-green blue to a deep blue.
+#+name: frost
+#+begin_src nix
+nord7 = "8fbcbb";
+nord8 = "88c0d0";
+nord9 = "81a1c1";
+nord10 = "5e81ac";
+#+end_src
+
+** Aurora
+Finally, the five colors for emphasis, from =nord11= to =nord15=: red,
+orange, yellow, green, and purple. They are good for errors, warnings,
+and everything that needs to stand out.
+#+name: aurora
+#+begin_src nix
+nord11 = "bf616a";
+nord12 = "d08770";
+nord13 = "ebcb8b";
+nord14 = "a3be8c";
+nord15 = "b48ead";
+#+end_src

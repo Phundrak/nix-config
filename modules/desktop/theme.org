@@ -1,0 +1,77 @@
+#+title: Theme
+#+setupfile: ../headers
+
+* Theme
+I want my desktop to look the same from one application to another, so
+I use the [[https://www.nordtheme.com/][Nord]] palette almost everywhere. This module sets the theme
+of the applications that use GTK or Qt: the window theme, the icons,
+and the mouse cursor. Here’s the skeleton of the =homeManager.theme=
+module.
+#+begin_src nix :tangle yes
+{
+  flake.modules.homeManager.theme = {
+    pkgs,
+    config,
+    ...
+  }: {
+    <<gtk>>
+    <<cursor>>
+    <<qt>>
+  };
+}
+#+end_src
+
+** GTK
+GTK is the toolkit of most of my graphical applications. I prefer a
+dark theme, so the color scheme is set to =dark=. The theme itself is
+[[https://github.com/EliverLara/Nordic][Nordic]], a dark GTK theme based on Nord, and the icons come from
+[[https://github.com/guillaumeboehm/Nordzy-icon][Nordzy]], a set of icons in the same colors.
+
+GTK 4 applications read their theme from a different place, so I give
+them the same theme as GTK 3.
+#+name: gtk
+#+begin_src nix
+gtk = {
+  enable = true;
+  colorScheme = "dark";
+  iconTheme = {
+    name = "Nordzy-icons";
+    package = pkgs.nordzy-icon-theme;
+  };
+  theme = {
+    package = pkgs.nordic;
+    name = "Nordic";
+  };
+  gtk4.theme = config.gtk.theme;
+};
+#+end_src
+
+** Cursor
+The cursor is Nordzy as well. Home-manager sets it for GTK
+applications, and also for Hyprland if I use it. =hyprcursor= is the
+cursor format of Hyprland. I only enable it when Hyprland is enabled,
+so it doesn’t add anything on my other desktops.
+#+name: cursor
+#+begin_src nix
+home.pointerCursor = {
+  enable = true;
+  gtk.enable = true;
+  hyprcursor.enable = config.wayland.windowManager.hyprland.enable;
+  name = "Nordzy-cursors";
+  package = pkgs.nordzy-cursor-theme;
+  size = 12;
+};
+#+end_src
+
+** Qt
+Finally, Qt is the toolkit of some other applications I use. Enabling
+it lets home-manager configure Qt for my user.
+#+name: qt
+#+begin_src nix
+qt.enable = true;
+#+end_src
+
+** The Palette
+The colors of the Nord palette are also available in my flake, in [[file:../lib/index.org][the
+common lib]]. This way, any module can use them without writing them
+again.

@@ -1,0 +1,64 @@
+#+title: Claude
+#+setupfile: ../../headers
+
+* Claude
+Claude is, in my opinion, one of the best AI models out there, though
+I long for a self-hostable open-source model. I feel like Qwen is
+getting there. In the meantime, let’s declare the skeleton of the
+module.
+
+#+begin_src nix :tangle yes
+{inputs, ...}: {
+  flake.modules.homeManager.claude = {
+    config,
+    pkgs,
+    ...
+  }: let
+    inherit (pkgs.stdenv.hostPlatform) system;
+  in {
+    home.packages = let
+      <<claude-jj-decl>>
+    in [
+      claude-jj
+    ];
+    <<claude-code>>
+  };
+}
+#+end_src
+
+** Claude Code
+Claude Code is currently my software of choice to run Claude as a
+programming assistant. Its setup is quite simple: enable it, enable
+MCP integration to get the MCP servers declared in my [[file:index.org][=ai.nix=]] file,
+and set its configuration directory to =XDG_CONFIG_DIR= to declutter my
+=$HOME= directory.
+#+name: claude-code
+#+begin_src nix
+programs.claude-code = {
+  enable = true;
+  enableMcpIntegration = true;
+  configDir = "${config.xdg.configHome}/claude";
+};
+#+end_src
+
+** =claude-jj=
+Something that somewhat irks me is that Claude defaults to Git,
+always. I mean, I completely understand why: it’s exceedingly rare to
+find a dev with a bare minimum of self-respect who does not use Git,
+and even devs who use jujutsu still rely on Git as its backend. But,
+sometimes, Claude tries to do stuff with Git directly instead of
+Jujutsu, which can make things go wrong.
+
+This is why I created this script that injects in Claude’s prompt the
+fact that I use jujutsu, not Git.
+#+name: claude-jj-decl
+#+begin_src nix
+claude-jj = pkgs.writeShellScriptBin "claude-jj" ''
+  ${config.programs.claude-code.package}/bin/claude --append-system-prompt 'CRITICAL: This repository uses Jujutsu (jj), NOT git. Never use git commands. Use jj equivalents.' "$@"
+'';
+#+end_src
+
+Why not override the base package of
+src_nix{programs.claude-code.package}, you may ask? I don’t think I
+use Git directly at the moment, but it does not mean I won’t at any
+point. So, I just need to launch =claude-jj= instead of =claude=.

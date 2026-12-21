@@ -7,8 +7,7 @@ in {
     pkgs,
     ...
   }:
-    with lib;
-    let
+    with lib; let
       cfg = config.home.dev.vcs;
     in {
       imports = [m.git m.jujutsu];
@@ -24,7 +23,10 @@ in {
         };
         editor = mkOption {
           type = types.str;
-          default = "${pkgs.emacs}/bin/emacsclient -c -a ${pkgs.emacs}/bin/emacs";
+          default =
+            if config.programs.emacs.enable
+            then "${config.programs.emacs.package}/bin/emacsclient -c -a ${config.programs.emacs.package}/bin/emacs"
+            else "${pkgs.nano}/bin/nano";
         };
         publicKey = {
           content = mkOption {
@@ -34,23 +36,15 @@ in {
           };
           file = mkOption {
             type = with types; nullOr path;
-            default = "/home/phundrak/.ssh/id_ed25519.pub";
+            default = "${config.home.homeDirectory}/.ssh/id_ed25519.pub";
           };
         };
       };
 
       config.home.dev.vcs = {
-        git = {
-          inherit (cfg) name email editor;
-          publicKeyFile = cfg.publicKey.file;
-        };
-        jj = {
-          inherit (cfg) name email editor;
-          signing.sshKey = mkDefault (cfg.publicKey.file or cfg.publicKey.content);
-          cz = {
-            enable = mkDefault true;
-            alias = mkDefault true;
-          };
+        jj.cz = {
+          enable = mkDefault true;
+          alias = mkDefault true;
         };
       };
     };

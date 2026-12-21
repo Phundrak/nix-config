@@ -1,0 +1,62 @@
+#+title: AI Tools
+#+setupfile: ../../headers
+
+* AI Tools
+This module lays some foundations for my AI tools, such as OpenCode
+and Claude. It is relatively simple, so let’s start with the home
+module’s skeleton.
+#+begin_src nix :tangle ai.nix
+{
+  flake.modules.homeManager.ai = {
+    config,
+    lib,
+    pkgs,
+    ...
+  }:
+    with lib; let
+      <<cfg-shorthand>>
+      jsonFormat = pkgs.formats.json {};
+    in {
+      <<mcp-options>>
+      config = {
+        <<packages>>
+        <<mcp>>
+      };
+    };
+}
+#+end_src
+
+** Default Packages
+For now, there’s only one package I install by default: [[https://github.com/Graphify-Labs/graphify][graphify]]. The
+code is therefore pretty simple.
+#+name: packages
+#+begin_src nix
+home.packages = [pkgs.graphify];
+#+end_src
+
+** MCP Servers
+I want each host or users to be able to set their own MCP servers, so
+this is something I’ll simply declare here as an option.
+#+name: mcp-options
+#+begin_src nix
+options.home.dev.ai.mcpServers = mkOption {
+  inherit (jsonFormat) type;
+  default = {};
+};
+#+end_src
+
+By the way, I’ll declare =cfg= as a shorthand for =config.home.dev.ai=.
+#+name: cfg-shorthand
+#+begin_src nix
+cfg = config.home.dev.ai;
+#+end_src
+
+Now, I can enable src_nix{programs.mcp} and pass it the MCP servers
+as-is.
+#+name: mcp
+#+begin_src nix
+programs.mcp = {
+  enable = true;
+  servers = cfg.mcpServers;
+};
+#+end_src

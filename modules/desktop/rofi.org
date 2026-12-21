@@ -1,0 +1,192 @@
+#+title: Rofi
+#+setupfile: ../headers
+
+* Rofi
+Rofi is my application launcher. It also does more than launching
+applications: with a few plugins, it becomes my emoji picker and my
+calculator. Actually, as I’m using a shell for my Wayland compositor,
+that’s most of what it does, as the shell acts as my program launcher.
+Anyway, here’s the skeleton of the =homeManager.rofi= module.
+#+begin_src nix :tangle yes
+{
+  flake.modules.homeManager.rofi = {
+    config,
+    lib,
+    pkgs,
+    ...
+  }:
+    with lib; let
+      <<let-bindings>>
+    in {
+      <<packages>>
+      programs.rofi = {
+        enable = true;
+        <<plugins>>
+        <<settings>>
+        theme = {
+          <<theme-window>>
+          <<theme-boxes>>
+          <<theme-elements>>
+          <<theme-entry>>
+        };
+      };
+    };
+}
+#+end_src
+
+** Packages and Plugins
+=rofi-bluetooth= is a script that lets me connect to my Bluetooth
+devices from Rofi. It is not a plugin, so it goes in my packages.
+#+name: packages
+#+begin_src nix
+home.packages = with pkgs; [rofi-bluetooth];
+#+end_src
+
+Then, the plugins. =rofi-calc= is the calculator, and =rofi-emoji= is the
+emoji picker.
+#+name: plugins
+#+begin_src nix
+plugins = with pkgs; [
+  rofi-calc
+  rofi-emoji
+];
+#+end_src
+
+** Settings
+Rofi launches terminal applications with Kitty, the terminal I use.
+The window opens in the center of the screen, and the applications
+show their icons.
+
+Rofi has four modes. =drun= launches desktop applications, =emoji= and
+=calc= come from the plugins, and =combi= regroups the other modes in one
+list.
+#+name: settings
+#+begin_src nix
+settings = {
+  terminal = "${config.programs.kitty.package}/bin/kitty";
+  location = 0;
+  modes = ["drun" "emoji" "calc" "combi"];
+  extraConfig.show-icons = true;
+};
+#+end_src
+
+** Theme
+Rofi themes use their own syntax, called rasi. Home-manager can write
+it from Nix, but it needs to know which values are literal rasi values
+and which are strings. =mkLiteral= does that, so let’s import it.
+#+name: let-bindings
+#+begin_src nix
+inherit (config.lib.formats.rasi) mkLiteral;
+#+end_src
+
+#+html: <ImgFigure src="/img/rofi.png">Screenshot of Rofi, selecting an emoji</ImgFigure>
+
+*** Window
+The star =*= selector applies to every element. It sets the font, a
+padding of ten pixels, and a transparent background with a blur. The
+window itself is 1050 by 625 pixels, centered, with a blue border.
+#+name: theme-window
+#+begin_src nix
+"*" = {
+  font = "Cascadia Code 14";
+  blur = true;
+  padding = mkLiteral "10px";
+  background-color = mkLiteral "transparent";
+  border-radius = mkLiteral "0px";
+};
+window = {
+  width = mkLiteral "1050px";
+  height = mkLiteral "625px";
+  location = mkLiteral "center";
+  blur = true;
+  border = mkLiteral "2px";
+  border-radius = mkLiteral "3px";
+  border-color = mkLiteral "#61afef";
+  background-color = mkLiteral "transparent";
+  padding = mkLiteral "0px";
+  margin = mkLiteral "30px 50px";
+};
+#+end_src
+
+*** Layout
+The layout is made of nested boxes. =mainbox= contains =borderbox=, which
+puts =imagebox= and =contentbox= side by side. The image is on the left,
+and is 200 pixels wide. On its right, =contentbox= stacks the search
+entry above the list of results.
+#+name: theme-boxes
+#+begin_src nix
+mainbox = {
+  orientation = mkLiteral "horizontal";
+  children = map mkLiteral ["borderbox"];
+  spacing = mkLiteral "0px";
+  padding = mkLiteral "0px";
+};
+borderbox = {
+  orientation = mkLiteral "horizontal";
+  children = map mkLiteral ["imagebox" "contentbox"];
+  padding = mkLiteral "0px";
+  spacing = mkLiteral "0px";
+  border-radius = mkLiteral "3px";
+};
+contentbox = {
+  orientation = mkLiteral "vertical";
+  children = map mkLiteral ["entry" "listview"];
+  spacing = mkLiteral "0px";
+  padding = mkLiteral "0px";
+  expand = true;
+};
+imagebox = {
+  background-image = mkLiteral "url(\"${./rofi-img.jpg}\")";
+  background-repeat = false;
+  size = mkLiteral "200px 625px";
+};
+#+end_src
+
+*** Elements
+Each result is an element. Its text and its icon are orange, and the
+selected element gets a dark background with yellow text.
+#+name: theme-elements
+#+begin_src nix
+element = {
+  border-radius = mkLiteral "0px";
+};
+"element-text, element-icon" = {
+  padding = mkLiteral "6px 8px";
+  spacing = mkLiteral "2px";
+  text-color = mkLiteral "#fab387";
+};
+"element selected" = {
+  background-color = mkLiteral "#191919";
+  text-color = mkLiteral "#e5c07b";
+  border-radius = mkLiteral "3px";
+};
+#+end_src
+
+*** Prompt, Entry, and List
+The prompt is disabled, so only the search entry is visible. The entry
+has a dark gray background and an orange text. The list has a
+translucent background that matches Nord’s dark blue-gray. Its rounded
+corner at the bottom right closes the shape of the window.
+#+name: theme-entry
+#+begin_src nix
+prompt = {
+  enabled = false;
+  background-color = mkLiteral "transparent";
+  text-color = mkLiteral "#61afef";
+  padding = mkLiteral "5px 10px";
+};
+entry = {
+  padding = mkLiteral "8px";
+  expand = false;
+  font = "Cascadia Code 14";
+  text-color = mkLiteral "#fab387";
+  border-radius = mkLiteral "0px 3px 0px 0px";
+  background-color = mkLiteral "#292e36";
+};
+listview = {
+  lines = mkLiteral "1";
+  background-color = mkLiteral "rgba(46, 52, 64, 0.8)";
+  border-radius = mkLiteral "0px 0px 3px 0px";
+  padding = mkLiteral "5px";
+};
+#+end_src

@@ -1,0 +1,301 @@
+#+title: Jujutsu
+#+setupfile: ../../headers
+
+* Jujutsu
+[[https://docs.jj-vcs.dev/latest/][Jujutsu]] (=jj=) is the version control system I prefer to use. It uses
+Git as its backend, so my repositories stay compatible with everyone
+else’s, but its workflow suits me better. Most of its configuration is
+aliases and revsets, which are shortcuts for the commands and the
+commit queries I use all the time.
+
+Here is the skeleton of the home module.
+#+begin_src nix :tangle yes
+{inputs, ...}: {
+  <<input>>
+
+  flake.modules.homeManager.jujutsu = {
+    lib,
+    config,
+    pkgs,
+    ...
+  }:
+    with lib; let
+      <<let-bindings>>
+    in {
+      <<options>>
+
+      config = {
+        <<packages>>
+        programs.jujutsu = {
+          enable = true;
+          settings = {
+            <<settings-user>>
+            <<settings-ui>>
+            <<settings-signing>>
+            <<settings-aliases>>
+            <<settings-git>>
+            <<settings-revsets>>
+            <<settings-remotes>>
+          };
+        };
+      };
+    };
+}
+#+end_src
+
+** jj-cz
+=jj-cz= is my Commitizen alternative for Jujutsu. It helps me write
+conventional commit messages. It lives [[https://labs.phundrak.com/phundrak/jj-cz][in its own repository]], so I
+declare it as an input of my flake. Its nixpkgs follows mine, to avoid
+downloading a second copy.
+#+name: input
+#+begin_src nix
+flake-file.inputs.jj-cz = {
+  url = "git+https://labs.phundrak.com/phundrak/jj-cz?ref=develop";
+  inputs.nixpkgs.follows = "nixpkgs";
+};
+#+end_src
+
+** Helper Variables
+We need three variables. =system= lets us pick the right build of =jj-cz=.
+=cfg= is a shorthand for the options of this module, and =cfg-vcs= is a
+shorthand for the shared options I declare in [[file:index.org][the VCS page]].
+#+name: let-bindings
+#+begin_src nix
+inherit (pkgs.stdenv.hostPlatform) system;
+cfg = config.home.dev.vcs.jj;
+cfg-vcs = config.home.dev.vcs;
+jj-cz = inputs.jj-cz.packages.${system}.default;
+#+end_src
+
+** Options
+The options live under =home.dev.vcs.jj=.
+#+name: options
+#+begin_src nix
+options.home.dev.vcs.jj = {
+  <<opt-identity>>
+  <<opt-signing>>
+  <<opt-cz>>
+};
+#+end_src
+
+*** Identity and Editor
+=name=, =email=, and =editor= take their default value from the shared
+options. This way, Jujutsu and Git agree on who I am without me
+writing it twice.
+#+name: opt-identity
+#+begin_src nix
+name = mkOption {
+  type = types.str;
+  default = cfg-vcs.name;
+};
+email = mkOption {
+  type = types.str;
+  default = cfg-vcs.email;
+};
+editor = mkOption {
+  type = types.str;
+  default = cfg-vcs.editor;
+};
+#+end_src
+
+*** Signing
+Signing is off by default. When a host enables it, Jujutsu signs
+commits with the SSH key given in =sshKey=. Its default is the public
+key file from the shared options.
+#+name: opt-signing
+#+begin_src nix
+signing = {
+  enable = mkEnableOption "enables signing jj commits";
+  sshKey = mkOption {
+    type = with types; nullOr (either path str);
+    example = "~/.ssh/id_ed25519.pub";
+    default = cfg-vcs.publicKey.file;
+    description = "Path to the SSH key for signing.";
+  };
+};
+#+end_src
+
+*** jj-cz
+=cz.enable= installs =jj-cz=. =cz.alias= adds the =jj cz= alias, which runs
+it.
+#+name: opt-cz
+#+begin_src nix
+cz = {
+  enable = mkEnableOption "Enables jj-cz";
+  alias = mkEnableOption "Enable `jj cz` as an alias to `jj-cz`";
+};
+#+end_src
+
+** Configuration
+First, we install =jj-cz= if it is enabled.
+#+name: packages
+#+begin_src nix
+home.packages = mkIf cfg.cz.enable [jj-cz];
+#+end_src
+
+Then, we configure Jujutsu itself. Everything below goes in
+=programs.jujutsu.settings=.
+
+*** User
+Jujutsu needs my name and my email address for each commit.
+#+name: settings-user
+#+begin_src nix
+user = {
+  inherit (cfg) name email;
+};
+#+end_src
+
+*** Interface
+Jujutsu opens my editor for commit messages. When I type =jj= alone, it
+shows =jj st=, the status of the working copy. The built-in pager and
+the built-in diff and merge editors are enough for me. Jujutsu also
+shows the signature of each signed commit.
+
+The last two settings are for =vc-jj.el=, the Jujutsu backend of Emacs.
+It expects diffs in the Git format and Git-style conflict markers.
+#+name: settings-ui
+#+begin_src nix
+ui = {
+  inherit (cfg) editor;
+  default-command = "st";
+  pager = ":builtin";
+  show-cryptographic-signatures = true;
+  diff-editor = ":builtin";
+  merge-editor = ":builtin";
+  # These are for vc-jj.el in Emacs
+  diff-formatter = ":git";
+  conflict-marker-style = "git";
+};
+#+end_src
+
+*** Signing
+If signing is enabled, Jujutsu signs the commits I create. It uses the
+SSH backend with =ssh-keygen=. The allowed signers file is the same one
+I use for Git, so both tools can check signatures.
+#+name: settings-signing
+#+begin_src nix
+signing = mkIf cfg.signing.enable {
+  behavior = "own";
+  backend = "ssh";
+  key = cfg.signing.sshKey;
+  backends.ssh.allowed-signers = "${config.home.homeDirectory}/.ssh/allowed_signers";
+  backends.ssh.program = "${pkgs.openssh}/bin/ssh-keygen";
+};
+#+end_src
+
+*** Aliases
+These aliases save me a lot of typing. Some are only shorter names,
+like =l= for =log= or =s= for =show=. Here are the ones that do more:
+- =blame= is the name Git users know for =file annotate=.
+- =consume= squashes a commit into the working copy, and =eject= does the
+  opposite.
+- =gc= and =gcc= clone a Git repository, and =gcc= makes the clone colocated
+  with Git.
+- =la= shows the whole log, and =lc= shows the commits that are not on a
+  remote yet.
+- =nd= and =nt= create a new commit on top of =dev()= and =trunk()=
+  respectively. I define these two revsets below.
+- =open= shows my open work, as defined below.
+- =tug= moves the closest bookmark to the parent of the working copy. I
+  use it before I push.
+- =cz= runs =jj-cz=, if its alias is enabled.
+#+name: settings-aliases
+#+begin_src nix
+aliases = {
+  blame = ["file" "annotate"];
+  consume = ["squash" "--into" "@" "--from"];
+  cz = mkIf cfg.cz.alias ["util" "exec" "--" "${jj-cz}/bin/jj-cz"];
+  eject = ["squash" "--from" "@" "--into"];
+  d = ["diff"];
+  dm = ["desc" "-m"];
+  gc = ["git" "clone"];
+  gcc = ["git" "clone" "--colocate"];
+  l = ["log"];
+  la = ["log" "-r" "::"];
+  lc = ["log" "-r" "(remote_bookmarks()..@)::"];
+  ll = ["log" "-T" "builtin_log_detailed"];
+  open = ["log" "-r" "open()"];
+  n = ["new"];
+  nd = ["new" "dev()"];
+  nt = ["new" "trunk()"];
+  revlog = ["evolog"];
+  s = ["show"];
+  tug = ["bookmark" "move" "--from" "heads(::@- & bookmarks())" "--to" "@-"];
+};
+#+end_src
+
+*** Colors and Git
+The working copy is underlined in the log, so I can find it quickly.
+Jujutsu is colocated with Git by default, which means I can use both
+tools in the same repository. It also calls the =git= executable for its
+Git operations. Lastly, it refuses to push the commits matched by
+=blacklist()=, which I define below.
+#+name: settings-git
+#+begin_src nix
+colors.working_copy.underline = true;
+git = {
+  private-commits = "blacklist()";
+  colocate = true;
+  subprocess = true;
+};
+#+end_src
+
+*** Revsets
+A revset is a query that selects commits. I give names to the ones I
+use often.
+
+=trunk()= is the latest =main= or =master= bookmark on a remote. Jujutsu
+does not rewrite commits that are behind it, or that are tagged. =dev()=
+is the same, but for =dev= or =develop=. =user(x)= finds the commits that
+someone authored or committed. =gh_pages()= finds the history of the
+=gh-pages= bookmark.
+
+Then, I mark some commits as never to be pushed. A commit whose
+description starts with =wip:= is a work in progress, and one that
+starts with =private:= is private. =blacklist()= groups both.
+
+=stack()= is the set of mutable commits around a revision. The first
+form uses the working copy, and the optional arguments choose another
+revision and how many parents to show. Based on it, =open()= is my
+current work on top of =dev()=, and =ready()= is the same work without the
+blacklisted commits and their descendants. This is what I want to
+push.
+#+name: settings-revsets
+#+begin_src nix
+revset-aliases = {
+  "immutable_heads()" = "present(trunk()) | tags()";
+  # Resolves by default to latest main/master remote bookmarks
+  "trunk()" = "latest((present(main) | present(master)) & remote_bookmarks())";
+  # Same as trunk() but for `dev` or `develop` bookmarks
+  "dev()" = "latest((present(dev) | present(develop)) & remote_bookmarks())";
+
+  "user(x)" = "author(x) | committer(x)";
+  "gh_pages()" = "ancestors(remote_bookmarks(exact:\"gh-pages\"))";
+
+  #Private and WIP commits that should never be pushed
+  "wip()" = "description(glob:\"wip:*\")";
+  "private()" = "description(glob:\"private:*\")";
+  "blacklist()" = "wip() | private()";
+
+  # stack(x, n) is the set of mutable commits reachable from
+  # 'x', with 'n' parents. 'n' is often useful to customize the
+  # display and return set for certain operations. 'x' can be
+  # used to target the set of 'roots' to traverse, e.g. @ is the
+  # current stack.
+  "stack()" = "ancestors(reachable(@, mutable()), 2)";
+  "stack(x)" = "ancestors(reachable(x, mutable()), 2)";
+  "stack(x, n)" = "ancestors(reachable(x, mutable()), n)";
+
+  "open()" = "stack(dev().. & mine(), 1)";
+  "ready()" = "open() ~ blacklist()::";
+};
+#+end_src
+
+*** Remotes
+Finally, Jujutsu tracks every bookmark of the =origin= remote
+automatically, so I don’t have to track them one by one.
+#+name: settings-remotes
+#+begin_src nix
+remotes.origin.auto-track-bookmarks = "*";
+#+end_src

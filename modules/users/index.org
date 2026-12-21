@@ -1,0 +1,12 @@
+#+title: Users
+#+setupfile: ../headers
+
+* Users
+This directory holds the system accounts. It defines the user on the
+machine itself, which is different from what the user has in their
+home directory. That part is in [[file:../home/index.org][Home Configurations]].
+
+There are three accounts:
+- [[file:phundrak.org][Phundrak]] is my own account.
+- [[file:creug.org][Creug]] is the account of the second user of =elcafe=.
+- [[file:root.org][Root]] configures the root account.

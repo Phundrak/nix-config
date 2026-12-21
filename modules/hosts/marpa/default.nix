@@ -10,12 +10,11 @@ in {
       m.loader
       m.plymouth
       m.fonts
-      # m.niri
       m.sway
       m.luciole
-      m.waydroid
+      m.droidloom
       m.gnome
-      # m.noctalia-greeter
+      m.noctalia-greeter
       m.amdgpu
       m.docker
       m.qemu
@@ -38,26 +37,26 @@ in {
 
     fileSystems = {
       "/home".options = [
-        "compress=zstd:3" # Good balance of compression vs speed
-        "space_cache=v2" # Better performance
-        "noatime" # Don't update access times (less writes)
+        "compress=zstd:3"
+        "space_cache=v2"
+        "noatime"
       ];
       "/mnt/ai" = {
         device = "/dev/disk/by-uuid/47e87286-caaa-4e43-b2fd-b9eceac90fe9";
         fsType = "btrfs";
         options = [
-          "compress=zstd:3" # Good balance of compression vs speed
-          "space_cache=v2" # Better performance
-          "noatime" # Don't update access times (less writes)
+          "compress=zstd:3"
+          "space_cache=v2"
+          "noatime"
         ];
       };
       "/mnt/games" = {
         device = "/dev/disk/by-uuid/a8453133-76dc-44bd-a825-444c3305fd9b";
         fsType = "btrfs";
         options = [
-          "compress=zstd:3" # Good balance of compression vs speed
-          "space_cache=v2" # Better performance
-          "noatime" # Don't update access times (less writes)
+          "compress=zstd:3"
+          "space_cache=v2"
+          "noatime"
         ];
       };
       "/games" = {
@@ -84,11 +83,7 @@ in {
       };
       desktop.xserver.videoDrivers = ["amdgpu"];
       dev = {
-        docker = {
-          enable = true;
-          podman.enable = false;
-          autoprune.enable = true;
-        };
+        docker.autoprune.enable = true;
         giteaActionsRunner = {
           numberOfInstances = 2;
           baseInstanceName = "labs-marpa";
@@ -109,34 +104,14 @@ in {
         id = "7EA4A111";
         firewall.openPortRanges = [
           {
-            # Sunshine
             from = 1714;
             to = 1764;
           }
         ];
       };
       packages.nix.nix-ld.enable = true;
-      services = {
-        fwupd.enable = true;
-        harmonia = {
-          enable = true;
-          signKeyPaths = [config.sops.secrets."marpa/nix-cache-priv-key".path];
-        };
-        languagetool.enable = true;
-        printing.enable = true;
-        ssh.enable = true;
-        sunshine = {
-          enable = true;
-          autostart = true;
-        };
-      };
-      users = {
-        root.disablePassword = true;
-        phundrak = {
-          enable = true;
-          trusted = true;
-        };
-      };
+      services.harmonia.signKeyPaths = [config.sops.secrets."marpa/nix-cache-priv-key".path];
+      users.root.disablePassword = true;
     };
 
     sops.secrets = {
@@ -148,14 +123,11 @@ in {
         mode = "0440";
       };
     };
-
     services.udev.extraHwdb = ''
       mouse:usb:047d:80a6:*
        LIBINPUT_MIDDLE_EMULATION_ENABLED=1
     '';
-
     security.polkit.enable = true;
-
     # This value determines the NixOS release from which the default
     # settings for stateful data, like file locations and database versions
     # on your system were taken. It‘s perfectly fine and recommended to leave

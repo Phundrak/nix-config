@@ -1,14 +1,9 @@
-{...}: {
+{
   flake.modules.nixos.pinetab2-gnome = {
     pkgs,
     config,
     ...
   }: {
-    # https://github.com/systemd/systemd/pull/35304#issuecomment-3855146191
-    # gnome autorotate expects 'normal' is the _display panel_ normal, but
-    # mutter autoconfiguration rotates by 90deg.
-    # compensating with gdctl for now, though it would be better to 'properly'
-    # fix this.
     services.udev = {
       extraHwdb = ''
         sensor:modalias:*sc7a20:*

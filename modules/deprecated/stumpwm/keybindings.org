@@ -70,16 +70,16 @@ following characters:
 #+caption: Characters equivalent to the 1 to 0 keys in the bépo layout
 | Number | Character |
 |--------+-----------|
-|      1 | ~"~         |
-|      2 | ~«~         |
-|      3 | ~»~         |
-|      4 | ~(~         |
-|      5 | ~)~         |
-|      6 | ~@~         |
-|      7 | ~+~         |
-|      8 | ~-~         |
-|      9 | ~/~         |
-|      0 | ~*~         |
+|      1 | ~"~       |
+|      2 | ~«~       |
+|      3 | ~»~       |
+|      4 | ~(~       |
+|      5 | ~)~       |
+|      6 | ~@~       |
+|      7 | ~+~       |
+|      8 | ~-~       |
+|      9 | ~/~       |
+|      0 | ~*~       |
 
 So if you see any weird keybind involving these characters, this is
 because of my layout.
@@ -93,10 +93,10 @@ the right column.
 
 #+name: tbl-char-to-name
 #+caption: Internal name of some characters
-| Character | Name           |
-|-----------+----------------|
-| ~«~         | ~guillemotleft~  |
-| ~»~         | ~guillemotright~ |
+| Character | Name             |
+|-----------+------------------|
+| ~«~       | ~guillemotleft~  |
+| ~»~       | ~guillemotright~ |
 
 #+name: chars-table-to-list
 #+header: :exports none :noweb yes :results verbatim
@@ -147,19 +147,19 @@ First, let’s create my ~rofi~ scripts keymap.
 
 #+name: rofi-scripts
 #+caption: ~*my-rofi-keymap*~
-| Keychord | Function                                      |
-|----------+-----------------------------------------------|
-| ~a~        | ~exec awiki~                                    |
-| ~r~        | ~exec rofi -combi-modi drun,window -show combi~ |
-| ~s~        | ~exec rofi -show ssh~                           |
-| ~p~        | ~exec rofi-pass -t~                             |
-| ~P~        | ~exec rofi-pass~                                |
-| ~e~        | ~exec rofi-emoji~                               |
-| ~m~        | ~exec rofi-mount~                               |
-| ~u~        | ~exec rofi-umount~                              |
-| ~w~        | ~exec wacom-setup~                              |
-| ~y~        | ~exec ytplay~                                   |
-| ~Y~        | ~exec rofi-ytdl~                                |
+| Keychord | Function                                        |
+|----------+-------------------------------------------------|
+| ~a~      | ~exec awiki~                                    |
+| ~r~      | ~exec rofi -combi-modi drun,window -show combi~ |
+| ~s~      | ~exec rofi -show ssh~                           |
+| ~p~      | ~exec rofi-pass -t~                             |
+| ~P~      | ~exec rofi-pass~                                |
+| ~e~      | ~exec rofi-emoji~                               |
+| ~m~      | ~exec rofi-mount~                               |
+| ~u~      | ~exec rofi-umount~                              |
+| ~w~      | ~exec wacom-setup~                              |
+| ~y~      | ~exec ytplay~                                   |
+| ~Y~      | ~exec rofi-ytdl~                                |
 
 Here’s the equivalent in Common Lisp.
 #+begin_src lisp
@@ -173,11 +173,11 @@ Let’s also create a keymap for screenshots.
 
 #+name: screenshot-keymap
 #+caption: ~*my-screenshot-keymap*~
-| Keychord | Function                   |
-|----------+----------------------------|
-| ~d~        | ~exec flameshot gui -d 3000~ |
-| ~s~        | ~exec flameshot full~        |
-| ~S~        | ~exec flameshot gui~         |
+| Keychord | Function                     |
+|----------+------------------------------|
+| ~d~      | ~exec flameshot gui -d 3000~ |
+| ~s~      | ~exec flameshot full~        |
+| ~S~      | ~exec flameshot gui~         |
 
 Here’s the equivalent in Common Lisp.
 #+begin_src lisp
@@ -192,17 +192,17 @@ the above keymaps.
 
 #+name: application-keymap
 #+caption: ~*my-applications-keymap*~
-| Keychord | Function                |
-|----------+-------------------------|
-| ~b~        | ~firefox~                 |
-| ~B~        | ~exec qutebrowser~        |
-| ~d~        | ~exec discord~            |
-| ~e~        | ~exec emacsclient -c~     |
-| ~g~        | ~exec gimp~               |
-| ~n~        | ~exec nemo~               |
-| ~r~        | ~'*my-rofi-keymap*~       |
-| ~s~        | ~'*my-screenshot-keymap*~ |
-| ~w~        | ~exec select-pape~        |
+| Keychord | Function                  |
+|----------+---------------------------|
+| ~b~      | ~firefox~                 |
+| ~B~      | ~exec qutebrowser~        |
+| ~d~      | ~exec discord~            |
+| ~e~      | ~exec emacsclient -c~     |
+| ~g~      | ~exec gimp~               |
+| ~n~      | ~exec nemo~               |
+| ~r~      | ~'*my-rofi-keymap*~       |
+| ~s~      | ~'*my-screenshot-keymap*~ |
+| ~w~      | ~exec select-pape~        |
 
 This translates to:
 #+begin_src lisp
@@ -234,15 +234,15 @@ wishes to do.
 
 #+name: end-session-keymap
 #+caption: ~*my-end-session-keymap*~
-| Keychord | Function          |
-|----------+-------------------|
-| ~q~        | ~end-session~       |
-| ~l~        | ~logout~            |
-| ~s~        | ~suspend-computer~  |
-| ~S~        | ~shutdown-computer~ |
-| ~r~        | ~loadrc~            |
-| ~R~        | ~restart-hard~      |
-| ~C-r~      | ~restart-computer~  |
+| Keychord | Function            |
+|----------+---------------------|
+| ~q~      | ~end-session~       |
+| ~l~      | ~logout~            |
+| ~s~      | ~suspend-computer~  |
+| ~S~      | ~shutdown-computer~ |
+| ~r~      | ~loadrc~            |
+| ~R~      | ~restart-hard~      |
+| ~C-r~    | ~restart-computer~  |
 
 This translates to:
 #+begin_src lisp
@@ -378,50 +378,50 @@ related with floating windows and frames.
 
 #+name: frames-float
 #+caption: ~*my-frames-float-keymap*~
-| Keychord | Function       |
-|----------+----------------|
-| ~f~        | ~float-this~     |
-| ~F~        | ~unfloat-this~   |
-| ~u~        | ~unfloat-this~   |
-| ~C-f~      | ~flatten-floats~ |
+| Keychord | Function         |
+|----------+------------------|
+| ~f~      | ~float-this~     |
+| ~F~      | ~unfloat-this~   |
+| ~u~      | ~unfloat-this~   |
+| ~C-f~    | ~flatten-floats~ |
 
 We can now pass onto ~*my-frames-management-keymap*~. My keybinds are organized this way:
 
 #+name: frames-and-window-management
 #+caption: ~*my-frames-management-keymap*~
-| Keychord | Function                  |
-|----------+---------------------------|
-| ~c~        | ~move-focus left~           |
-| ~t~        | ~move-focus down~           |
-| ~s~        | ~move-focus up~             |
-| ~r~        | ~move-focus right~          |
-| ~C~        | ~move-window left~          |
-| ~T~        | ~move-window down~          |
-| ~S~        | ~move-window up~            |
-| ~R~        | ~move-window right~         |
-| ~C-c~      | ~exchange-direction left~   |
-| ~C-t~      | ~exchange-direction down~   |
-| ~C-s~      | ~exchange-direction up~     |
-| ~C-r~      | ~exchange-direction right~  |
-| ~/~        | ~hsplit-and-focus~          |
-| ~-~        | ~vsplit-and-focus~          |
-| ~h~        | ~hsplit~                    |
-| ~v~        | ~vsplit~                    |
-| ~H~        | ~hsplit-equally~            |
-| ~V~        | ~vsplit-equally~            |
-| ~.~        | ~iresize~                   |
-| ~+~        | ~balance-frames~            |
-| ~d~        | ~remove-split~              |
-| ~D~        | ~only~                      |
-| ~e~        | ~expose~                    |
-| ~f~        | ~fullscreen~                |
-| ~F~        | ~'*my-frames-float-keymap*~ |
-| ~i~        | ~info~                      |
-| ~I~        | ~show-window-properties~    |
-| ~m~        | ~meta~                      |
-| ~s~        | ~sibling~                   |
-| ~u~        | ~next-urgent~               |
-| ~U~        | ~unmaximize~                |
+| Keychord | Function                    |
+|----------+-----------------------------|
+| ~c~      | ~move-focus left~           |
+| ~t~      | ~move-focus down~           |
+| ~s~      | ~move-focus up~             |
+| ~r~      | ~move-focus right~          |
+| ~C~      | ~move-window left~          |
+| ~T~      | ~move-window down~          |
+| ~S~      | ~move-window up~            |
+| ~R~      | ~move-window right~         |
+| ~C-c~    | ~exchange-direction left~   |
+| ~C-t~    | ~exchange-direction down~   |
+| ~C-s~    | ~exchange-direction up~     |
+| ~C-r~    | ~exchange-direction right~  |
+| ~/~      | ~hsplit-and-focus~          |
+| ~-~      | ~vsplit-and-focus~          |
+| ~h~      | ~hsplit~                    |
+| ~v~      | ~vsplit~                    |
+| ~H~      | ~hsplit-equally~            |
+| ~V~      | ~vsplit-equally~            |
+| ~.~      | ~iresize~                   |
+| ~+~      | ~balance-frames~            |
+| ~d~      | ~remove-split~              |
+| ~D~      | ~only~                      |
+| ~e~      | ~expose~                    |
+| ~f~      | ~fullscreen~                |
+| ~F~      | ~'*my-frames-float-keymap*~ |
+| ~i~      | ~info~                      |
+| ~I~      | ~show-window-properties~    |
+| ~m~      | ~meta~                      |
+| ~s~      | ~sibling~                   |
+| ~u~      | ~next-urgent~               |
+| ~U~      | ~unmaximize~                |
 
 As you can see, with the binding to ~F~, we make use of the
 ~*my-frames-float-keymap*~ keymap declared above, which means if we find
@@ -452,20 +452,20 @@ I also bound a couple of these functions to the top keymap for easier access:
 
 #+name: top-window-map
 #+caption: ~*top-map*~
-| Keychord | Function                 |
-|----------+--------------------------|
-| ~s-c~      | ~move-focus left~          |
-| ~s-t~      | ~move-focus down~          |
-| ~s-s~      | ~move-focus up~            |
-| ~s-r~      | ~move-focus right~         |
-| ~s-C~      | ~move-window left~         |
-| ~s-T~      | ~move-window down~         |
-| ~s-S~      | ~move-window up~           |
-| ~s-R~      | ~move-window right~        |
-| ~s-M-c~    | ~exchange-direction left~  |
-| ~s-M-t~    | ~exchange-direction down~  |
-| ~s-M-s~    | ~exchange-direction up~    |
-| ~s-M-r~    | ~exchange-direction right~ |
+| Keychord | Function                   |
+|----------+----------------------------|
+| ~s-c~    | ~move-focus left~          |
+| ~s-t~    | ~move-focus down~          |
+| ~s-s~    | ~move-focus up~            |
+| ~s-r~    | ~move-focus right~         |
+| ~s-C~    | ~move-window left~         |
+| ~s-T~    | ~move-window down~         |
+| ~s-S~    | ~move-window up~           |
+| ~s-R~    | ~move-window right~        |
+| ~s-M-c~  | ~exchange-direction left~  |
+| ~s-M-t~  | ~exchange-direction down~  |
+| ~s-M-s~  | ~exchange-direction up~    |
+| ~s-M-r~  | ~exchange-direction right~ |
 
 This translates to:
 #+begin_src lisp
@@ -502,15 +502,15 @@ with Emacs’ buffers.
 
 #+name: window-management
 #+caption: ~*my-buffers-management-keymap*~
-| Keychord | Function                |
-|----------+-------------------------|
-| ~b~        | ~windowlist~              |
-| ~d~        | ~delete-window~           |
-| ~D~        | ~delete-window-and-frame~ |
-| ~k~        | ~kill-window~             |
-| ~n~        | ~next~                    |
-| ~o~        | ~other-window~            |
-| ~p~        | ~prev~                    |
+| Keychord | Function                  |
+|----------+---------------------------|
+| ~b~      | ~windowlist~              |
+| ~d~      | ~delete-window~           |
+| ~D~      | ~delete-window-and-frame~ |
+| ~k~      | ~kill-window~             |
+| ~n~      | ~next~                    |
+| ~o~      | ~other-window~            |
+| ~p~      | ~prev~                    |
 
 #+begin_src lisp
 (defvar *my-buffers-management-keymap*
@@ -533,12 +533,12 @@ of MPD.
 
 #+name: inter-mpc
 #+caption: Interactive keybinds for ~mpc~
-| Keychord | Function        |
-|----------+-----------------|
-| ~c~        | ~mpd-prev~        |
-| ~t~        | ~mpd-volume-down~ |
-| ~s~        | ~mpd-volume-up~   |
-| ~r~        | ~mpd-next~        |
+| Keychord | Function          |
+|----------+-------------------|
+| ~c~      | ~mpd-prev~        |
+| ~t~      | ~mpd-volume-down~ |
+| ~s~      | ~mpd-volume-up~   |
+| ~r~      | ~mpd-next~        |
 
 This can be translated in CommonLisp as:
 #+begin_src lisp
@@ -557,13 +557,13 @@ for my screen’s backlight.
 
 #+name: inter-media
 #+caption: Interactive keybinds for general media interaction
-| Keys | Function                             |
-|------+--------------------------------------|
-| ~c~    | ~exec xbacklight -perceived -dec 2~    |
-| ~t~    | ~exec amixer -q set Master 2%- unmute~ |
-| ~s~    | ~exec amixer -q set Master 2%+ unmute~ |
-| ~r~    | ~exec xbacklight -perceived -inc 2~    |
-| ~m~    | ~exec amixer -q set Master 1+ toggle~  |
+| Keys | Function                               |
+|------+----------------------------------------|
+| ~c~  | ~exec xbacklight -perceived -dec 2~    |
+| ~t~  | ~exec amixer -q set Master 2%- unmute~ |
+| ~s~  | ~exec amixer -q set Master 2%+ unmute~ |
+| ~r~  | ~exec xbacklight -perceived -inc 2~    |
+| ~m~  | ~exec amixer -q set Master 1+ toggle~  |
 
 #+begin_src lisp
 <<interactive-gen(name="media-interactive", keys=inter-media)>>
@@ -573,41 +573,41 @@ Then, let’s declare a keymap for our media controls.
 
 #+name: mpd-add-map
 #+caption: ~*my-mpd-add-map*~
-| Keychord | Function                  |
-|----------+---------------------------|
-| ~a~        | ~mpd-search-and-add-artist~ |
-| ~A~        | ~mpd-search-and-add-album~  |
-| ~f~        | ~mpd-search-and-add-file~   |
-| ~F~        | ~mpd-add-file~              |
-| ~g~        | ~mpd-search-and-add-genre~  |
-| ~t~        | ~mpd-search-and-add-title~  |
+| Keychord | Function                    |
+|----------+-----------------------------|
+| ~a~      | ~mpd-search-and-add-artist~ |
+| ~A~      | ~mpd-search-and-add-album~  |
+| ~f~      | ~mpd-search-and-add-file~   |
+| ~F~      | ~mpd-add-file~              |
+| ~g~      | ~mpd-search-and-add-genre~  |
+| ~t~      | ~mpd-search-and-add-title~  |
 
 #+name: mpd-browse-map
 #+caption: ~*my-mpd-browse-map*~
-| Keychord | Function            |
-|----------+---------------------|
-| ~a~        | ~mpd-browse-artists~  |
-| ~A~        | ~mpd-browse-albums~   |
-| ~g~        | ~mpd-browse-genres~   |
-| ~p~        | ~mpd-browse-playlist~ |
-| ~t~        | ~mpd-browse-tracks~   |
+| Keychord | Function              |
+|----------+-----------------------|
+| ~a~      | ~mpd-browse-artists~  |
+| ~A~      | ~mpd-browse-albums~   |
+| ~g~      | ~mpd-browse-genres~   |
+| ~p~      | ~mpd-browse-playlist~ |
+| ~t~      | ~mpd-browse-tracks~   |
 
 #+name: media-management
 #+caption: ~*my-media-keymap*~
-| Keychord | Function                          |
-|----------+-----------------------------------|
-| ~.~        | ~media-interactive~                 |
-| ~«~        | ~exec playerctl previous~           |
-| ~»~        | ~exec playerctl next~               |
-| ~a~        | ~'*my-mpd-add-map*~                 |
-| ~b~        | ~'*my-mpd-browse-map*~              |
-| ~c~        | ~mpd-clear~                         |
-| ~m~        | ~mpc-interactive~                   |
-| ~p~        | ~exec playerctl play-pause~         |
-| ~s~        | ~exec playerctl stop~               |
-| ~u~        | ~mpd-update~                        |
-| ~n~        | ~exec kitty ncmpcpp -q~             |
-| ~v~        | ~exec kitty ncmpcpp -qs visualizer~ |
+| Keychord | Function                            |
+|----------+-------------------------------------|
+| ~.~      | ~media-interactive~                 |
+| ~«~      | ~exec playerctl previous~           |
+| ~»~      | ~exec playerctl next~               |
+| ~a~      | ~'*my-mpd-add-map*~                 |
+| ~b~      | ~'*my-mpd-browse-map*~              |
+| ~c~      | ~mpd-clear~                         |
+| ~m~      | ~mpc-interactive~                   |
+| ~p~      | ~exec playerctl play-pause~         |
+| ~s~      | ~exec playerctl stop~               |
+| ~u~      | ~mpd-update~                        |
+| ~n~      | ~exec kitty ncmpcpp -q~             |
+| ~v~      | ~exec kitty ncmpcpp -qs visualizer~ |
 
 Let’s translate this table in CommonLisp:
 #+begin_src lisp
@@ -635,8 +635,8 @@ media-related, but I’ll add keybinds for my screen’s backlight.
 
 #+name: media-top-level
 #+caption: Top-level media keys
-| Keychord              | Function                          |
-|-----------------------+-----------------------------------|
+| Keychord                | Function                            |
+|-------------------------+-------------------------------------|
 | ~XF86AudioPlay~         | ~exec playerctl play-pause~         |
 | ~XF86AudioPause~        | ~exec playerctl pause~              |
 | ~XF86AudioStop~         | ~exec playerctl stop~               |
@@ -660,13 +660,13 @@ anywhere else:
 
 #+name: misc-root-map
 #+caption: ~*root-map*~
-| Keychord | Function   |
-|----------+------------|
-| ~SPC~      | ~colon~      |
-| ~B~        | ~beckon~     |
-| ~C-b~      | ~banish~     |
-| ~l~        | ~exec plock~ |
-| ~r~        | ~reload~     |
+| Keychord | Function     |
+|----------+--------------|
+| ~SPC~    | ~colon~      |
+| ~B~      | ~beckon~     |
+| ~C-b~    | ~banish~     |
+| ~l~      | ~exec plock~ |
+| ~r~      | ~reload~     |
 
 #+begin_src lisp
 <<keybinds-gen(map="*root-map*", keybinds=misc-root-map)>>
@@ -679,10 +679,10 @@ games and the bépo layout most of the time. I’ll use the command
 
 #+name: keyboard-layout-map
 #+caption: ~*my-keyboard-layout-keymap*~
-| Keychord | Function                     |
-|----------+------------------------------|
-| ~b~        | ~exec setxkbmap fr bepo_afnor~ |
-| ~u~        | ~exec setxkbmap us~            |
+| Keychord | Function                       |
+|----------+--------------------------------|
+| ~b~      | ~exec setxkbmap fr bepo_afnor~ |
+| ~u~      | ~exec setxkbmap us~            |
 
 #+begin_src lisp
 (defvar *my-keyboard-layout-keymap*
@@ -699,9 +699,9 @@ NetworkManager. To do so, we have to load the related module, then
 create the two keybinds described in [[nm-keybinds]].
 #+name: nm-keybinds
 #+caption: ~*my-nm-keybinds*~
-| Keychord | Command                   |
-|----------+---------------------------|
-| ~W~        | ~nm-list-wireless-networks~ |
+| Keychord | Command                     |
+|----------+-----------------------------|
+| ~W~      | ~nm-list-wireless-networks~ |
 
 A call to src_lisp[:exports code]{(ql:quickload :dbus)} is necessary
 for this module. Installing the ~dbus~ module in turn requires the
@@ -748,11 +748,11 @@ It’s all nice and all, but typing manually the commands with ~s-SPC ;~
 is a bit tiring, so let’s define our Bluetooth keymap which we will
 bind to ~s-SPC B~.
 #+name: bluetooth-keymap
-| Keychord | Command            |
-|----------+--------------------|
-| ~c~        | ~bluetooth-connect~  |
-| ~o~        | ~bluetooth-turn-on~  |
-| ~O~        | ~bluetooth-turn-off~ |
+| Keychord | Command              |
+|----------+----------------------|
+| ~c~      | ~bluetooth-connect~  |
+| ~o~      | ~bluetooth-turn-on~  |
+| ~O~      | ~bluetooth-turn-off~ |
 
 #+begin_src lisp
 (defvar *my-bluetooth-keymap*

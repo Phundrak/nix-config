@@ -1,0 +1,14 @@
+#+title: Packages
+#+setupfile: ../headers
+
+* Packages
+This directory holds the modules that decide which software my systems
+install and how they install it.
+
+The pages are:
+- [[file:nix-settings.org][Nix Settings]] configures Nix itself.
+- [[file:base.org][Base Packages]] lists the packages every system gets.
+- [[file:nano.org][Nano]] configures the text editor I keep for emergencies.
+- [[file:steam.org][Steam]] enables Steam for gaming.
+- [[file:flatpak.org][Flatpak]] and [[file:appimage.org][AppImage]] let me use software packaged in other formats.
+- [[file:bun-baseline.org][Bun Baseline]] builds a version of Bun that runs on my old ThinkPad.

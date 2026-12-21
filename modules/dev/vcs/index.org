@@ -1,0 +1,126 @@
+#+title: Version Control
+#+setupfile: ../../headers
+
+* Version Control
+This directory holds my version control tools. I use two of them:
+- [[file:git.org][Git]] is the standard, and I still need it for many projects.
+- [[file:jujutsu.org][Jujutsu]] is the one I prefer to use.
+
+Both tools need to know who I am, so this page declares the settings
+they share under =home.dev.vcs=. This way, Git and Jujutsu always agree
+on my name, my email address, my editor, and the key I use to sign my
+commits. Here is the skeleton of the home module.
+#+begin_src nix :tangle vcs.nix
+{config, ...}: let
+  m = config.flake.modules.homeManager;
+in {
+  flake.modules.homeManager.vcs = {
+    config,
+    lib,
+    pkgs,
+    ...
+  }:
+    with lib; let
+      <<cfg-shorthand>>
+    in {
+      <<imports>>
+
+      <<options>>
+
+      <<config>>
+    };
+}
+#+end_src
+
+** Imports
+This module is a bundle. Importing it also imports the Git and Jujutsu
+modules, so a host only has to enable =vcs=.
+#+name: imports
+#+begin_src nix
+imports = [m.git m.jujutsu];
+#+end_src
+
+** Options
+I’ll declare =cfg= as a shorthand for the options of this module.
+#+name: cfg-shorthand
+#+begin_src nix
+cfg = config.home.dev.vcs;
+#+end_src
+
+The options live under =home.dev.vcs=.
+#+name: options
+#+begin_src nix
+options.home.dev.vcs = {
+  <<opt-identity>>
+  <<opt-editor>>
+  <<opt-public-key>>
+};
+#+end_src
+
+*** Identity
+=name= and =email= default to mine. Another user of this configuration can
+set their own.
+#+name: opt-identity
+#+begin_src nix
+name = mkOption {
+  type = types.str;
+  default = "Lucien Cartier-Tilet";
+};
+email = mkOption {
+  type = types.str;
+  default = "lucien@phundrak.com";
+};
+#+end_src
+
+*** Editor
+=editor= is the command that opens my commit messages. If Emacs is
+enabled, the default is =emacsclient=, which starts a new Emacs frame if
+no server is running. If it is not, the default is Nano.
+#+name: opt-editor
+#+begin_src nix
+editor = mkOption {
+  type = types.str;
+  default =
+    if config.programs.emacs.enable
+    then "${config.programs.emacs.package}/bin/emacsclient -c -a ${config.programs.emacs.package}/bin/emacs"
+    else "${pkgs.nano}/bin/nano";
+};
+#+end_src
+
+*** Public Key
+I sign my commits with an SSH key. The module accepts the key in two
+forms. =publicKey.file= is the path to the public key, and its default
+is =~/.ssh/id_ed25519.pub=. =publicKey.content= is the key itself, for the
+cases where there is no file to point to.
+#+name: opt-public-key
+#+begin_src nix
+publicKey = {
+  content = mkOption {
+    type = types.nullOr types.str;
+    example = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGj+J6N6SO+4P8dOZqfR1oiay2yxhhHnagH52avUqw5h";
+    default = null;
+  };
+  file = mkOption {
+    type = with types; nullOr path;
+    default = "${config.home.homeDirectory}/.ssh/id_ed25519.pub";
+  };
+};
+#+end_src
+
+** Configuration
+Now, we can pass these settings to the tools. Git receives my name, my
+email address, my editor, and the public key file.
+
+Jujutsu already reads the same options by default, so there is nothing
+to pass. Here, I only enable [[https://labs.phundrak.com/phundrak/jj-cz][jj-cz]], my Commitizen alternative for
+Jujutsu, and its =jj cz= alias. I use =mkDefault=, so a host can turn them
+off.
+#+name: config
+#+begin_src nix
+config.home.dev.vcs = {
+  jj.cz = {
+    enable = mkDefault true;
+    alias = mkDefault true;
+  };
+};
+#+end_src

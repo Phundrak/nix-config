@@ -25,8 +25,8 @@ enable = true;
 I add some extra flags for Tailscale.
 
 #+name: flags
-| Flag            | Why                                                     |
-|-----------------+---------------------------------------------------------|
+| Flag              | Why                                                     |
+|-------------------+---------------------------------------------------------|
 | =--accept-dns=    | Turns on MagicDNS                                       |
 | =--accept-routes= | Let this machine use subnets advertised by other nodes  |
 | =--ssh=           | Turns on Tailscale’s own SSH server for easy SSH access |

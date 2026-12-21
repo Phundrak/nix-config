@@ -1,0 +1,319 @@
+#+title: wlr-which-key
+#+setupfile: ../headers
+
+* wlr-which-key
+[[https://github.com/MaxVerevkin/wlr-which-key][wlr-which-key]] is a popup that shows the keys available after a prefix,
+like Emacs’ which-key does. I press one key to open it, and it lists
+what each next key does. This way, I don’t need to remember many
+keybindings, and I can group commands in menus: applications, windows,
+screenshots, power, and so on.
+
+This module doesn’t describe my menu. It only teaches Nix how to write
+the configuration file of wlr-which-key, and gives me types to check
+my menu at build time. The menu itself is in my user configuration, in
+=modules/home/phundrak/_wlr-which-key/=. Here’s the skeleton of the
+=homeManager.wlr-which-key= module.
+#+begin_src nix :tangle yes
+{
+  flake.modules.homeManager.wlr-which-key = {
+    config,
+    lib,
+    pkgs,
+    ...
+  }: let
+    <<let-bindings>>
+
+    <<helpers>>
+    <<menu-entry-type>>
+    <<settings-type>>
+  in {
+    <<options>>
+    <<config>>
+  };
+}
+#+end_src
+
+** Helper Variables
+We need a few things from =lib=. =cfg= is a shorthand for the options of
+this module. wlr-which-key reads a YAML file, so =yamlFormat= generates
+one.
+#+name: let-bindings
+#+begin_src nix
+inherit
+  (lib)
+  literalExpression
+  mkOption
+  types
+  ;
+cfg = config.home.desktop.wlr-which-key;
+yamlFormat = pkgs.formats.yaml {};
+#+end_src
+
+** Helper Functions
+wlr-which-key wants its keys in =snake_case=, but the Nix convention is
+=kebab-case=. I want to write my settings the Nix way, so =toSnakeCase=
+converts a name.
+
+=filterNulls= goes through a whole value, recursively. It removes the
+options whose value is =null=, so the options I didn’t set don’t end up
+in the file, and it converts the name of each key with =toSnakeCase=.
+#+name: helpers
+#+begin_src nix
+toSnakeCase = str: builtins.replaceStrings ["-"] ["_"] str;
+filterNulls = value:
+  if lib.isAttrs value
+  then lib.mapAttrs' (n: v: lib.nameValuePair (toSnakeCase n) (filterNulls v)) (lib.filterAttrs (_: v: v != null) value)
+  else if lib.isList value
+  then map filterNulls value
+  else value;
+#+end_src
+
+** Types
+Both types below are submodules with a =freeformType=. This means they
+check the options I declared, but they accept any other value that
+fits in a YAML file. If wlr-which-key gets a new setting, I can use it
+right away.
+
+*** Menu Entry
+A menu is a list of entries. Each entry has a =key= to press and a =desc=
+to display. Then, it does one of two things: it runs a command with
+=cmd=, or it opens another menu with =submenu=. =keep-open= leaves the popup
+open after the command ran.
+
+A submenu is a list of entries too, so the type refers to itself. This
+allows menus as deep as I need.
+#+name: menu-entry-type
+#+begin_src nix
+menuEntryType = types.submodule {
+  freeformType = yamlFormat.type;
+  options = with types; {
+    key = mkOption {
+      type = str;
+      example = "p";
+    };
+    desc = mkOption {
+      type = str;
+      example = "Power";
+    };
+    cmd = mkOption {
+      type = nullOr str;
+      default = null;
+      example = "echo example";
+    };
+    keep-open = mkOption {
+      type = nullOr bool;
+      default = null;
+      example = true;
+    };
+    submenu = mkOption {
+      type = nullOr (listOf menuEntryType);
+      default = null;
+      example = literalExpression ''
+        [
+          { key = "s"; desc = "Suspend"; cmd = "systemctl suspend"; }
+          { key = "r"; desc = "Reboot"; cmd = "systemctl reboot"; }
+          { key = "o"; desc = "Poweroff"; cmd = "systemctl poweroff"; }
+        ]
+      '';
+    };
+  };
+};
+#+end_src
+
+*** Settings
+The settings type has the appearance of the popup and the menu. Let’s
+look at it by group.
+#+name: settings-type
+#+begin_src nix
+settingsType = types.submodule {
+  freeformType = yamlFormat.type;
+  options = with types; {
+    <<set-colors>>
+    <<set-position>>
+    <<set-text>>
+    <<set-sizes>>
+    <<set-behavior>>
+    <<set-menu>>
+  };
+};
+#+end_src
+
+**** Colors
+=background=, =color= (the text), and =border= take a color in the =#RRGGBBAA=
+format.
+#+name: set-colors
+#+begin_src nix
+background = mkOption {
+  type = nullOr str;
+  default = null;
+  example = "#282828FF";
+};
+color = mkOption {
+  type = nullOr str;
+  default = null;
+  example = "#FBF1C7FF";
+};
+border = mkOption {
+  type = nullOr str;
+  default = null;
+  example = "#8EC07CFF";
+};
+#+end_src
+
+**** Position
+=anchor= places the popup on the screen, at the center, on a side, or in
+a corner. The =margin-= options move it away from the edges.
+#+name: set-position
+#+begin_src nix
+anchor = mkOption {
+  type = nullOr (enum ["center" "top" "bottom" "left" "right" "top-left" "top-right" "bottom-left" "bottom-right"]);
+  default = null;
+  example = "top-left";
+};
+margin-top = mkOption {
+  type = nullOr int;
+  default = null;
+  example = "0";
+};
+margin-right = mkOption {
+  type = nullOr int;
+  default = null;
+  example = "0";
+};
+margin-bottom = mkOption {
+  type = nullOr int;
+  default = null;
+  example = "0";
+};
+margin-left = mkOption {
+  type = nullOr int;
+  default = null;
+  example = "0";
+};
+#+end_src
+
+**** Text
+=font= is the font of the popup. =separator= is the text between a key and
+its description.
+#+name: set-text
+#+begin_src nix
+font = mkOption {
+  type = nullOr str;
+  default = null;
+  example = "monospace 10";
+};
+separator = mkOption {
+  type = nullOr str;
+  default = null;
+  example = " ➜ ";
+};
+#+end_src
+
+**** Sizes
+These options set the width of the border, the radius of its corners,
+the padding, the number of rows in each column, and the space between
+columns.
+#+name: set-sizes
+#+begin_src nix
+border-width = mkOption {
+  type = nullOr (either float int);
+  default = null;
+  example = 4.0;
+};
+corder-r = mkOption {
+  type = nullOr (either float int);
+  default = null;
+  example = 20.0;
+};
+padding = mkOption {
+  type = nullOr (either float int);
+  default = null;
+  example = 15.0;
+};
+rows-per-column = mkOption {
+  type = nullOr int;
+  default = null;
+  example = 5;
+};
+column-padding = mkOption {
+  type = nullOr (either float int);
+  default = null;
+  example = 25.0;
+};
+#+end_src
+
+**** Behavior
+=inhibit-compositor-keyboard-shortcuts= stops my compositor from
+reacting to the keys I press while the popup is open. =auto_kbd_layout=
+lets wlr-which-key handle the keyboard layout by itself. Both are on
+by default. =namespace= is the name of the popup’s layer, which a
+compositor can use in its rules.
+#+name: set-behavior
+#+begin_src nix
+inhibit-compositor-keyboard-shortcuts = mkOption {
+  type = bool;
+  default = true;
+  example = false;
+};
+auto_kbd_layout = mkOption {
+  type = bool;
+  default = true;
+  example = false;
+};
+namespace = mkOption {
+  type = nullOr str;
+  default = null;
+  example = "wlr_which_key";
+};
+#+end_src
+
+**** Menu
+Finally, =menu= is the list of entries at the root of the popup.
+#+name: set-menu
+#+begin_src nix
+menu = mkOption {
+  type = listOf menuEntryType;
+  default = [];
+  example = literalExpression ''
+    [
+      {
+        key = "p";
+        desc = "Power";
+        submenu = [
+          { key = "s"; desc = "Suspend"; cmd = "systemctl suspend"; }
+          { key = "r"; desc = "Reboot"; cmd = "systemctl reboot"; }
+          { key = "o"; desc = "Poweroff"; cmd = "systemctl poweroff"; }
+        ];
+      }
+    ]
+  '';
+};
+#+end_src
+
+** Options
+The module exposes two options under =home.desktop.wlr-which-key=.
+=package= is the package to use, and I can replace it if I need to.
+=settings= is where I write my configuration, with the type we just
+declared.
+#+name: options
+#+begin_src nix
+options.home.desktop.wlr-which-key = {
+  package = lib.mkPackageOption pkgs "wlr-which-key" {};
+  settings = mkOption {
+    type = settingsType;
+    default = {};
+    description = "Configuration written to {file}`$XDG_CONFIG_HOME/wlr-which-key/config.yaml`.";
+  };
+};
+#+end_src
+
+** Configuration
+Lastly, the module generates a YAML file from my settings, after
+=filterNulls= cleaned them, and places it where wlr-which-key looks for
+its configuration.
+#+name: config
+#+begin_src nix
+config.xdg.configFile = {
+  "wlr-which-key/config.yaml".source = yamlFormat.generate "wlr-which-key-config.yml" (filterNulls cfg.settings);
+};
+#+end_src

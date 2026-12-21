@@ -1,0 +1,77 @@
+#+title: Spotify
+#+setupfile: ../headers
+
+* Spotify
+I listen to music with Spotify, and I want it to look like the rest of
+my desktop. [[https://github.com/Gerg-L/spicetify-nix][spicetify-nix]] does this: it patches the Spotify client
+with a theme and a color scheme. I also install a client for the
+terminal. Here’s the skeleton of the =homeManager.spotify= module.
+#+begin_src nix :tangle yes
+{inputs, ...}: {
+  <<input>>
+
+  flake.modules.homeManager.spotify = {
+    pkgs,
+    lib,
+    ...
+  }: let
+    <<let-bindings>>
+  in {
+    <<imports>>
+    programs = {
+      <<spotify-player>>
+      <<spicetify>>
+    };
+  };
+}
+#+end_src
+
+** The Input
+Spicetify lives in its own repository, so I declare it as an input of
+my flake. Its nixpkgs follows mine, to avoid downloading a second
+copy.
+#+name: input
+#+begin_src nix
+flake-file.inputs.spicetify = {
+  url = "github:Gerg-L/spicetify-nix";
+  inputs.nixpkgs.follows = "nixpkgs";
+};
+#+end_src
+
+** Helper Variables
+The themes of Spicetify depend on the system, so we need =system= to
+find the right ones. =spicePkgs= is a shorthand for the packages of the
+input.
+#+name: let-bindings
+#+begin_src nix
+inherit (pkgs.stdenv.hostPlatform) system;
+spicePkgs = inputs.spicetify.legacyPackages.${system};
+#+end_src
+
+Then, the module imports the home-manager module of Spicetify.
+#+name: imports
+#+begin_src nix
+imports = [inputs.spicetify.homeManagerModules.default];
+#+end_src
+
+** Spotify Player
+=spotify-player= is a Spotify client for the terminal. It’s quite useful
+when I’m in the terminal and I want to handle Spotify without having
+to go back to Spotify’s GUI.
+#+name: spotify-player
+#+begin_src nix
+spotify-player.enable = true;
+#+end_src
+
+** Spicetify
+Spicetify is enabled with =mkDefault=, so a host can turn it off. The
+theme is Sleek, and the color scheme is Nord, like the rest of my
+desktop.
+#+name: spicetify
+#+begin_src nix
+spicetify = {
+  enable = lib.mkDefault true;
+  theme = spicePkgs.themes.sleek;
+  colorScheme = "Nord";
+};
+#+end_src

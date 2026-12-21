@@ -1,7 +1,7 @@
 {config, ...}: let
   m = config.flake.modules.homeManager;
 in {
-  flake.modules.homeManager."phundrak-tilo" = {...}: {
+  flake.modules.homeManager."phundrak-tilo" = {
     imports = [m.phundrak];
 
     home = {

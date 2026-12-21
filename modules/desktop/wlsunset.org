@@ -1,0 +1,29 @@
+#+title: WlSunset
+#+setupfile: ../headers
+
+* WlSunset
+[[https://sr.ht/~kennylevinsen/wlsunset/][=wlsunset=]] is a utility to modify the gamma of screens in Wayland,
+mostly to shift them towards warmer colours at night and avoid blue
+light. I read sometimes that its effects are apparently pseudoscience,
+but the few scientific articles I found from a quick search on Google
+Scholar seem to double down, even linking breast cancer to blue light
+(such as [[doi:10.31661/jbpe.v0i0.2106-1355][Haghani M et al., 2024]]). So, I don’t know if it’s real
+science, I haven’t studied medicine, but it relaxes my eyes and that’s
+good enough of a reason for me to install this.
+
+The home module is really simple, simply enabling
+src_nix{services.wlsunset} and setting my location to the rough
+coordinates of Paris. I marked them with src_nix{lib.mkDefault} to
+make it possible to override these values if I get a machine set
+elsewhere.
+#+begin_src nix :tangle yes
+{
+  flake.modules.homeManager.wlsunset = {lib, ...}: {
+    services.wlsunset = {
+      enable = true;
+      latitude = lib.mkDefault 48.5;
+      longitude = lib.mkDefault 2.2;
+    };
+  };
+}
+#+end_src

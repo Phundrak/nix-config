@@ -1,4 +1,4 @@
-#+title: Game Launchers
+#+title: Games and Game Launchers
 #+setupfile: ../../headers
 
 * Games and Game Launchers
@@ -27,8 +27,8 @@ module. Here’s the =homeManager.game-packages= module.
 Here are the packages I want to install on my machine.
 
 #+name: packages-tbl
-| Package       | What it is                                |
-|---------------+-------------------------------------------|
+| Package         | What it is                                |
+|-----------------+-------------------------------------------|
 | =atlauncher=    | Launcher for Minecraft                    |
 | =heroic=        | Epic/GOG/Amazon game launcher             |
 | =openmw=        | TES III Morrowing engine reimplementation |

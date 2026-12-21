@@ -23,6 +23,7 @@
       in {
         common = default;
         sway = default;
+        gnome = default;
       };
     };
     xdg.mime.defaultApplications = {

@@ -1,0 +1,370 @@
+#+title: Marpa
+#+setupfile: ../../headers
+
+* Marpa
+Marpa is my main workstation. It has an AMD processor and an AMD
+graphics card. Like every host module, this one imports the modules
+that the machine needs, then it sets options. Marpa has more of both
+than my other hosts.
+
+Here’s the skeleton of the module.
+#+begin_src nix :tangle default.nix
+{config, ...}: let
+  m = config.flake.modules.nixos;
+in {
+  flake.modules.nixos.marpa = {config, ...}: {
+    <<imports>>
+
+    <<filesystems>>
+
+    <<auto-login>>
+
+    mySystem = {
+      <<my-system-boot>>
+      <<my-system-desktop>>
+      <<my-system-dev>>
+      <<my-system-hardware>>
+      <<my-system-keymap>>
+      <<my-system-networking>>
+      <<my-system-packages>>
+      <<my-system-services>>
+      <<my-system-users>>
+    };
+
+    <<sops-secrets>>
+    <<udev-hwdb>>
+    <<polkit>>
+    <<state-version>>
+  };
+}
+#+end_src
+
+** Imports
+The list of imports has seven groups. The first file is the hardware
+configuration that NixOS generated. Its name starts with an
+underscore, so flake-parts does not import it by itself.
+#+name: imports
+#+begin_src nix
+imports = [
+  <<imports-base>>
+  <<imports-boot>>
+  <<imports-desktop>>
+  <<imports-graphics-and-dev>>
+  <<imports-hardware>>
+  <<imports-software>>
+  <<imports-services>>
+];
+#+end_src
+
+*** Base
+Every host imports [[file:../../lib/system-default.org][System Default]], which brings the modules that all
+my machines share. Marpa also imports the system part of the secret
+manager, =sops-system=.
+#+name: imports-base
+#+begin_src nix
+./_hardware.nix
+m.system-default
+m.sops-system
+#+end_src
+
+*** Boot
+These modules set the [[file:../../boot/kernel.org][kernel]], the [[file:../../boot/loader.org][bootloader]], and the [[file:../../boot/plymouth.org][boot splash]].
+#+name: imports-boot
+#+begin_src nix
+m.kernel
+m.loader
+m.plymouth
+#+end_src
+
+*** Desktop
+[[file:../../desktop/sway.org][Sway]] is the desktop that I use, and [[file:../../desktop/gnome.org][GNOME]] is a fallback. The group
+also has the [[file:../../desktop/fonts.org][fonts]], the file manager [[file:../../desktop/luciole.org][Luciole]], and [[file:../../desktop/droidloom.org][Droidloom]]. It also
+loads [[file:../../boot/noctalia-greeter.org][Noctalia Greeter]], replacing GNOME’s GDM.
+#+name: imports-desktop
+#+begin_src nix
+m.fonts
+m.sway
+m.luciole
+m.droidloom
+m.gnome
+m.noctalia-greeter
+#+end_src
+
+*** Graphics and Development
+Marpa has an [[file:../../hardware/amdgpu.org][AMD graphics card]]. The group also has the container
+engine and [[file:../../dev/qemu.org][QEMU]] for virtual machines.
+#+name: imports-graphics-and-dev
+#+begin_src nix
+m.amdgpu
+m.docker
+m.qemu
+#+end_src
+
+*** Hardware
+These modules support the devices that I use on this machine:
+- [[file:../../hardware/bluetooth.org][Bluetooth]] and [[file:../../hardware/sound.org][sound]];
+- my [[file:../../hardware/input/corne.org][Corne keyboard]];
+- the driver of my [[file:../../hardware/input/opentablet.org][graphics tablet]].
+#+name: imports-hardware
+#+begin_src nix
+m.bluetooth
+m.corne
+m.opentablet
+m.sound
+#+end_src
+
+*** Software
+The [[file:../../i18n/input.org][input methods]] for my languages, the package formats [[file:../../packages/appimage.org][AppImage]] and
+[[file:../../packages/flatpak.org][Flatpak]], [[file:../../packages/steam.org][Steam]], and the firmware updater =fwupd=.
+#+name: imports-software
+#+begin_src nix
+m.i18n-input
+m.appimage
+m.flatpak
+m.steam
+m.fwupd
+#+end_src
+
+*** Services
+Marpa runs several services for myself and for my other machines:
+- =harmonia= serves the Nix store as a binary cache;
+- =languagetool= is a grammar checker;
+- =printing= handles printers;
+- =ssh= is the SSH server;
+- =sunshine= streams the screen to other devices;
+- =gitea-actions-runner= runs the CI jobs of my Gitea instance.
+#+name: imports-services
+#+begin_src nix
+m.harmonia
+m.languagetool
+m.printing
+m.ssh
+m.sunshine
+m.gitea-actions-runner
+#+end_src
+
+** Filesystems
+The root filesystem comes from the generated hardware configuration.
+Here, I only set the mount options of =/home= and mount three more
+disks. Three of them use Btrfs with the same options, and the last one
+uses ext4.
+
+The Btrfs options are:
+- =compress=zstd:3= compresses the data with zstd, level 3, a good
+  balance between compression and speed;
+- =space_cache=v2= uses the second version of the free space cache, for
+  better performance;
+- =noatime= does not update the access time of files, so the disk
+  receives fewer writes.
+#+name: filesystems
+#+begin_src nix
+fileSystems = {
+  "/home".options = [
+    "compress=zstd:3"
+    "space_cache=v2"
+    "noatime"
+  ];
+  "/mnt/ai" = {
+    device = "/dev/disk/by-uuid/47e87286-caaa-4e43-b2fd-b9eceac90fe9";
+    fsType = "btrfs";
+    options = [
+      "compress=zstd:3"
+      "space_cache=v2"
+      "noatime"
+    ];
+  };
+  "/mnt/games" = {
+    device = "/dev/disk/by-uuid/a8453133-76dc-44bd-a825-444c3305fd9b";
+    fsType = "btrfs";
+    options = [
+      "compress=zstd:3"
+      "space_cache=v2"
+      "noatime"
+    ];
+  };
+  "/games" = {
+    device = "/dev/disk/by-uuid/77d32db8-2e85-4593-b6b8-55d4f9d14e1a";
+    fsType = "ext4";
+  };
+};
+#+end_src
+
+** Automatic Login
+The display manager logs me in automatically as my user.
+#+name: auto-login
+#+begin_src nix
+services.displayManager.autoLogin = {
+  user = "phundrak";
+  enable = true;
+};
+#+end_src
+
+** Options
+The set src_nix{mySystem} holds the options of my own modules. Each
+block below matches a group of modules.
+
+*** Boot
+The processor is an AMD one. The module of the kernel loads
+=v4l2loopback=, which creates virtual video devices. I use them to send
+video to other programs. The extra modprobe line sets an option for
+the kernel module =snd_usb_audio=, for one USB audio device identified
+by its vendor and product IDs. The machine boots with systemd-boot.
+#+name: my-system-boot
+#+begin_src nix
+boot = {
+  kernel = {
+    cpuVendor = "amd";
+    v4l2loopback.enable = true;
+    extraModprobeConfig = ''
+      options snd_usb_audio vid=0x1235 pid=0x8212 device_setup=1
+    '';
+  };
+  systemd-boot = true;
+};
+#+end_src
+
+*** Desktop
+The X server uses the =amdgpu= video driver.
+#+name: my-system-desktop
+#+begin_src nix
+desktop.xserver.videoDrivers = ["amdgpu"];
+#+end_src
+
+*** Development
+Docker removes unused images and containers on its own. Podman stays
+off, so Marpa uses Docker.
+
+The runner of Gitea Actions starts two instances. Their base name is
+=labs-marpa=, they connect to my Gitea instance, and they read their
+registration token from a secret that I declare below.
+#+name: my-system-dev
+#+begin_src nix
+dev = {
+  docker.autoprune.enable = true;
+  giteaActionsRunner = {
+    numberOfInstances = 2;
+    baseInstanceName = "labs-marpa";
+    url = "https://labs.phundrak.com";
+    tokenFile = config.sops.secrets."marpa/gitea-runners-token".path;
+  };
+};
+#+end_src
+
+*** Hardware
+For [[file:../../hardware/sound.org][sound]], three options are on:
+- =noisetorch= removes the noise from my microphone;
+- =jack= adds the JACK audio server;
+- =scarlett.enable= adds support for my Scarlett audio interface.
+#+name: my-system-hardware
+#+begin_src nix
+hardware = {
+  sound = {
+    noisetorch = true;
+    jack = true;
+    scarlett.enable = true;
+  };
+};
+#+end_src
+
+*** Keymap
+The keyboard layout is BÉPO, a French layout.
+#+name: my-system-keymap
+#+begin_src nix
+misc.keymap = "fr-bepo";
+#+end_src
+
+*** Networking
+The host name is =marpa=. The host ID is an eight-digit hexadecimal
+number. Some filesystems, like ZFS, need it to be unique on each
+machine. The firewall opens one range of ports for Sunshine.
+#+name: my-system-networking
+#+begin_src nix
+networking = {
+  hostname = "marpa";
+  id = "7EA4A111";
+  firewall.openPortRanges = [
+    {
+      from = 1714;
+      to = 1764;
+    }
+  ];
+};
+#+end_src
+
+*** Nix
+Marpa enables =nix-ld=, which lets programs that Nix did not build run
+on this system.
+#+name: my-system-packages
+#+begin_src nix
+packages.nix.nix-ld.enable = true;
+#+end_src
+
+*** Services
+=harmonia= is my personal mirror for Nix packages that Marpa has already
+downloaded. It’s quite useful when updating my devices that are on the
+same local network. It signs the packages that it serves with a
+private key, which is stored in the secret declared below.
+#+name: my-system-services
+#+begin_src nix
+services.harmonia.signKeyPaths = [config.sops.secrets."marpa/nix-cache-priv-key".path];
+#+end_src
+
+*** Users
+I disable the password of =root=, as I do on every host. See [[file:../../users/root.org][Root]].
+#+name: my-system-users
+#+begin_src nix
+users.root.disablePassword = true;
+#+end_src
+
+** Secrets
+Three secrets come from =sops-nix=. The first two are the private key of
+the binary cache and the token of the Gitea runners. The third one,
+=extraHosts=, belongs to my user. The group of root can read it, and
+nobody else can.
+#+name: sops-secrets
+#+begin_src nix
+sops.secrets = {
+  "marpa/nix-cache-priv-key" = {};
+  "marpa/gitea-runners-token" = {};
+  extraHosts = {
+    inherit (config.users.users.root) group;
+    owner = config.users.users.phundrak.name;
+    mode = "0440";
+  };
+};
+#+end_src
+
+** Mouse Configuration
+This rule for the hardware database of udev matches one USB mouse by
+its vendor and product IDs. It turns on middle-click emulation for
+this mouse in libinput.
+#+name: udev-hwdb
+#+begin_src nix
+services.udev.extraHwdb = ''
+  mouse:usb:047d:80a6:*
+   LIBINPUT_MIDDLE_EMULATION_ENABLED=1
+'';
+#+end_src
+
+** Polkit
+Polkit lets programs ask for a higher privilege in a controlled way.
+Several desktop programs need it.
+#+name: polkit
+#+begin_src nix
+security.polkit.enable = true;
+#+end_src
+
+** State Version
+This value is the NixOS release of the first install of this machine.
+NixOS uses it to choose the defaults for stateful data. This value
+never changes.
+#+name: state-version
+#+begin_src nix
+# This value determines the NixOS release from which the default
+# settings for stateful data, like file locations and database versions
+# on your system were taken. It‘s perfectly fine and recommended to leave
+# this value at the release version of the first install of this system.
+# Before changing this value read the documentation for this option
+# (e.g. man configuration.nix or on https://nixos.org/nixos/options.html).
+system.stateVersion = "23.11"; # Did you read the comment?
+#+end_src

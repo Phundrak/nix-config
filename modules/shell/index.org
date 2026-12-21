@@ -1,0 +1,182 @@
+#+title: Shells
+#+setupfile: ../headers
+
+* Shells
+This directory holds my shell environment. It is a home-manager
+module, so it lives in my home directory and not in the system.
+
+It covers three things:
+- The shells themselves: [[file:zsh.org][ZSH]] is my main one, with [[file:bash.org][Bash]] and [[file:fish.org][Fish]] as
+  alternatives.
+- The tools around them: [[file:starship.org][Starship]] for the prompt, [[file:zoxide.org][Zoxide]] to
+  jump between directories, and [[file:tmux.org][Tmux]] and [[file:zellij.org][Zellij]] as terminal
+  multiplexers.
+- =shell.nix=, which declares the aliases every shell shares, so I don’t
+  need to write them three times.
+
+** The Shell Module
+The module =shell= is the one that ties everything together. It imports
+the modules of the tools that every shell uses, and it declares my
+aliases once. Here’s the skeleton of the module.
+#+begin_src nix :tangle shell.nix
+{config, ...}: let
+  m = config.flake.modules.homeManager;
+in {
+  flake.modules.homeManager.shell = let
+    aliases = {
+      <<aliases-system>>
+
+      <<aliases-systemd>>
+
+      <<aliases-containers>>
+
+      <<aliases-emacs>>
+
+      <<aliases-files>>
+
+      <<aliases-misc>>
+    };
+  in {
+    <<imports>>
+    <<shell-aliases>>
+  };
+}
+#+end_src
+
+*** Imports
+The module imports the prompt and the directory jumper. They are the
+same for every shell, so I do not need to import them in each shell
+module.
+#+name: imports
+#+begin_src nix
+imports = [
+  m.starship
+  m.zoxide
+];
+#+end_src
+
+*** Aliases
+I write my aliases in one attribute set, and I give it to each shell.
+Bash receives them as aliases. Fish receives them as abbreviations,
+and so does ZSH through =zsh-abbr=. This way, I see the full command in
+my history, and I write the list only once.
+#+name: shell-aliases
+#+begin_src nix
+programs = {
+  bash.shellAliases = aliases;
+  fish.shellAbbrs = aliases;
+  zsh.zsh-abbr.abbreviations = aliases;
+};
+#+end_src
+
+The next sections cover the aliases themselves, group by group.
+
+**** System Information
+These aliases show information about my system. Some of them sort the
+processes by CPU or memory use.
+#+name: aliases-system
+#+begin_src nix
+df = "df -H";
+diskspace = "sudo df -h | grep -E \"sd|lv|Size\"";
+du = "du -ch";
+meminfo = "free -m -l -t";
+cpuinfo = "lscpu";
+pscpu = "ps auxf | sort -nr -k 3";
+pscpu10 = "ps auxf | sort -nr -k 3 | head -10";
+psmem = "ps auxf | sort -nr -k 4";
+psmem10 = "ps auxf | sort -nr -k 4 | head -10";
+#+end_src
+
+**** Systemd
+The first letter is always =s=, for =systemctl=. When the second letter is
+=u=, the command acts on my user services. The last letters are the
+action: =s= for status, =st= for stop, =r= for restart, =re= for reload, =e= for
+enable, and =en= for enable and start now.
+#+name: aliases-systemd
+#+begin_src nix
+s = "systemctl";
+ss = "systemctl status";
+sst = "systemctl stop";
+sr = "systemctl restart";
+sre = "systemctl reload";
+se = "systemctl enable";
+sen = "systemctl enable --now";
+su = "systemctl --user";
+sus = "systemctl --user status";
+sust = "systemctl --user stop";
+sur = "systemctl --user restart";
+sure = "systemctl --user reload";
+sue = "systemctl --user enable";
+suen = "systemctl --user enable --now";
+#+end_src
+
+**** Containers
+These aliases are for Docker Compose, with =dc= as the prefix, and for
+Podman Compose, with =pc= as the prefix. Both sets have the same
+suffixes. For example, =dcud= and =pcud= both start the services in the
+background.
+#+name: aliases-containers
+#+begin_src nix
+dc = "docker compose";
+dcd = "docker compose down";
+dcl = "docker compose logs";
+dclf = "docker compose logs -f";
+dcp = "docker compose pull";
+dcu = "docker compose up";
+dcud = "docker compose up -d";
+dcudp = "docker compose up -d --pull=always";
+dcr = "docker compose restart";
+pc = "podman compose";
+pcd = "podman compose down";
+pcl = "podman compose logs";
+pclf = "podman compose logs -f";
+pcp = "podman compose pull";
+pcu = "podman compose up";
+pcud = "podman compose up -d";
+pcudp = "podman compose up -d --pull=always";
+pcr = "podman compose restart";
+#+end_src
+
+**** Emacs
+=enw= opens a file in my running Emacs, inside the terminal. =e= opens it
+in a new graphical frame.
+#+name: aliases-emacs
+#+begin_src nix
+enw = "emacsclient -nw";
+e = "emacsclient -n -c";
+#+end_src
+
+**** Safer File Operations
+These aliases make destructive commands ask for confirmation, or
+refuse to act on the root directory. They also make several commands
+verbose. =rm= asks only once for several files, thanks to =-I=. The
+variants =rmd=, =rmdf=, and =rmf= add recursion and force. =lsl= is a detailed
+=eza= listing.
+#+name: aliases-files
+#+begin_src nix
+cp = "cp -i";
+rsync = "rsync -Pa --progress";
+ln = "ln -i";
+lns = "ln -si";
+mv = "mv -i";
+rm = "rm -Iv";
+rmd = "rm --preserve-root -Irv";
+rmdf = "rm --preserve-root -Irfv";
+rmf = "rm --preserve-root -Ifv";
+chgrp = "chgrp --preserve-root -v";
+chmod = "chmod --preserve-root -v";
+chown = "chown --preserve-root -v";
+lsl = "eza -halg@ --group-directories-first --git";
+#+end_src
+
+**** Miscellaneous
+The rest of my aliases do not fit in a group.
+- =flac= downloads the audio of a video as FLAC with =yt-dlp=, and puts it
+  in my music directory, in a folder for the uploader.
+- =wget= keeps its HSTS file in the XDG data directory, and resumes
+  interrupted downloads.
+#+name: aliases-misc
+#+begin_src nix
+flac = "yt-dlp -x --audio-format flac --audio-quality 0 -o \"~/Music/%(uploader)s/%(title)s.%(ext)s\"";
+wget = "wget --hsts-file=\"$XDG_DATA_HOME/wget-hsts\" -c";
+#+end_src

@@ -1,0 +1,173 @@
+#+title: Tilo
+#+setupfile: ../../headers
+
+* Tilo
+Tilo is my home server. It has an AMD processor and a ZFS pool named
+=tank=. Like every host module, this one imports the modules that the
+machine needs, then it sets a few options. The real work happens in
+the other directories.
+
+Here’s the skeleton of the module.
+#+begin_src nix :tangle default.nix
+{config, ...}: let
+  m = config.flake.modules.nixos;
+in {
+  flake.modules.nixos.tilo = {
+    <<imports>>
+
+    mySystem = {
+      <<my-system-boot>>
+      <<my-system-keymap>>
+      <<my-system-networking>>
+      <<my-system-packages>>
+      <<my-system-services>>
+      <<my-system-users>>
+    };
+
+    <<state-version>>
+  };
+}
+#+end_src
+
+** Imports
+The list of imports has three groups. The first file is the hardware
+configuration that NixOS generated. Its name starts with an
+underscore, so flake-parts does not import it by itself.
+#+name: imports
+#+begin_src nix
+imports = [
+  <<imports-base>>
+  <<imports-boot>>
+  <<imports-services>>
+];
+#+end_src
+
+*** Base
+Every host imports [[file:../../lib/system-default.org][System Default]], which brings the modules that all
+my machines share.
+#+name: imports-base
+#+begin_src nix
+./_hardware.nix
+m.system-default
+#+end_src
+
+*** Boot
+These modules set the [[file:../../boot/kernel.org][kernel]], with its [[file:../../boot/hardened.org][hardened]] variant, the
+[[file:../../boot/loader.org][bootloader]], and the support of [[file:../../boot/zfs.org][ZFS]].
+#+name: imports-boot
+#+begin_src nix
+m.kernel
+m.hardened
+m.loader
+m.zfs
+#+end_src
+
+*** Services
+Tilo is a server, so most of its modules are services:
+- =docker= is the container engine;
+- =calibre= serves my e-book library;
+- =endlessh= listens on a port and keeps the connections of SSH scanners
+  open for as long as it can;
+- =jellyfin= and =plex= are two media servers;
+- =ssh= is the SSH server.
+#+name: imports-services
+#+begin_src nix
+m.docker
+m.calibre
+m.endlessh
+m.jellyfin
+m.plex
+m.ssh
+#+end_src
+
+** Options
+The set src_nix{mySystem} holds the options of my own modules. Each
+block below matches a group of modules.
+
+*** Boot
+The processor is an AMD one. The ZFS module imports the pool =tank= at
+boot.
+#+name: my-system-boot
+#+begin_src nix
+boot = {
+  kernel.cpuVendor = "amd";
+  zfs.pools = ["tank"];
+};
+#+end_src
+
+*** Keymap
+The keyboard layout is BÉPO, a French layout. This is not often
+useful, as I mostly SSH into this server, but it’s quite handy the few
+times I need to actualy plug in a keyboard.
+#+name: my-system-keymap
+#+begin_src nix
+misc.keymap = "fr-bepo";
+#+end_src
+
+*** Networking
+The host name is =tilo=. The host ID is an eight-digit hexadecimal
+number. Some filesystems, like ZFS, need it to be unique on each
+machine.
+
+The firewall opens three ports. The option applies each port to both
+TCP and UDP. They serve HTTP, HTTPS, and a Minecraft server. See
+[[file:../../network/networking.org][Networking]] for the option.
+#+name: my-system-networking
+#+begin_src nix
+networking = {
+  hostname = "tilo";
+  id = "7110b33f";
+  firewall = {
+    openPorts = [
+      80 # HTTP
+      443 # HTTPS
+      25565 # Minecraft
+    ];
+  };
+};
+#+end_src
+
+*** Nix
+The garbage collector of Nix runs automatically.
+#+name: my-system-packages
+#+begin_src nix
+packages.nix.gc.automatic = true;
+#+end_src
+
+*** Services
+Plex keeps its configuration in a directory on the ZFS pool.
+
+For SSH, only my user can log in, and only with a key. The server
+refuses passwords.
+#+name: my-system-services
+#+begin_src nix
+services = {
+  plex.dataDir = "/tank/web/stacks/plex/plex-config";
+  ssh = {
+    allowedUsers = ["phundrak"];
+    passwordAuthentication = false;
+  };
+};
+#+end_src
+
+*** Users
+I disable the password of =root=, as I do on every host. See [[file:../../users/root.org][Root]].
+#+name: my-system-users
+#+begin_src nix
+users.root.disablePassword = true;
+#+end_src
+
+** State Version
+This value is the NixOS release of the first install of this machine.
+NixOS uses it to choose the defaults for stateful data. I do not
+change it when I update the system.
+#+name: state-version
+#+begin_src nix
+# This value determines the NixOS release from which the default
+# settings for stateful data, like file locations and database versions
+# on your system were taken. It‘s perfectly fine and recommended to leave
+# this value at the release version of the first install of this system.
+# Before changing this value read the documentation for this option
+# (e.g. man configuration.nix or on https://nixos.org/nixos/options.html).
+system.stateVersion = "24.11"; # Did you read the comment?
+#+end_src

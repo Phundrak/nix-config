@@ -1,0 +1,286 @@
+#+title: PineTab2
+#+setupfile: ../../headers
+
+* PineTab2
+This is the host module of my PineTab 2 tablet. The module is named
+src_nix{pinetab2-base}, and not =pinetab2=, because it is only one part
+of the system. The function src_nix{flake.lib.mkPinetab} builds the
+full system. It adds the Rockchip modules for the SD card image, a
+PCIe fix, and a build without ZFS. It also sets the bootloader, the
+kernel, and the firmware of the WiFi chip, then it adds a variant
+module on top of this base. The variant that I build today is
+=pinetab2-gnome=, in =gnome.nix=. The last section of this page
+covers it.
+
+For the record, most of the initial effort to install NixOS on my
+PineTab 2 comes from [[https://codeberg.org/raboof/pinetab2-nixos][this repository]].
+
+The hardware tweaks specific to this tablet are in the [[file:../../hardware/pinetab2.org][PineTab2
+hardware module]]. This module only imports it, like it imports every
+other module that the tablet needs.
+
+Here’s the skeleton of the module.
+#+begin_src nix :tangle default.nix
+{config, ...}: let
+  m = config.flake.modules.nixos;
+in {
+  flake.modules.nixos.pinetab2-base = {config, ...}: {
+    <<imports>>
+
+    <<state-version>>
+
+    mySystem = {
+      <<my-system-dev>>
+      <<my-system-keymap>>
+      <<my-system-networking>>
+      <<my-system-packages>>
+      <<my-system-users>>
+    };
+
+    <<sops-extra-hosts>>
+  };
+}
+#+end_src
+
+** Imports
+The list of imports has six groups.
+#+name: imports
+#+begin_src nix
+imports = [
+  <<imports-base>>
+  <<imports-desktop>>
+  <<imports-docker>>
+  <<imports-hardware>>
+  <<imports-software>>
+  <<imports-pinetab2>>
+];
+#+end_src
+
+*** Base
+Every host imports [[file:../../lib/system-default.org][System Default]], which brings the modules that all
+my machines share. The tablet also imports the system part of the
+secret manager, =sops-system=. There is no hardware configuration file
+here, because the system is built as an SD card image.
+#+name: imports-base
+#+begin_src nix
+m.system-default
+m.sops-system
+#+end_src
+
+*** Desktop
+The tablet has three desktop modules: Hyprland, [[file:../../desktop/waydroid.org][Waydroid]] to run
+Android applications, and [[file:../../desktop/gnome.org][GNOME]]. The module of Hyprland is one of my
+[[file:../../deprecated/hyprland.org][deprecated]] modules.
+#+name: imports-desktop
+#+begin_src nix
+m.hyprland
+m.waydroid
+m.gnome
+#+end_src
+
+*** Containers
+The module =docker= sets up the container engine of this machine. The
+option =podman.enable= below decides which engine it installs.
+#+name: imports-docker
+#+begin_src nix
+m.docker
+#+end_src
+
+*** Hardware
+These modules support the devices of the tablet:
+- [[file:../../hardware/bluetooth.org][Bluetooth]] and [[file:../../hardware/sound.org][sound]];
+- the driver of my [[file:../../hardware/input/opentablet.org][graphics tablet]].
+#+name: imports-hardware
+#+begin_src nix
+m.bluetooth
+m.opentablet
+m.sound
+#+end_src
+
+*** Software and Services
+The [[file:../../i18n/input.org][input methods]] for my languages, the package formats [[file:../../packages/appimage.org][AppImage]] and
+[[file:../../packages/flatpak.org][Flatpak]], and the SSH server.
+#+name: imports-software
+#+begin_src nix
+m.i18n-input
+m.appimage
+m.flatpak
+m.ssh
+#+end_src
+
+*** PineTab2
+The last import is the [[file:../../hardware/pinetab2.org][hardware module]] of the tablet.
+#+name: imports-pinetab2
+#+begin_src nix
+m.pinetab2
+#+end_src
+
+** State Version
+This value is the NixOS release of the first install of this machine.
+NixOS uses it to choose the defaults for stateful data. I do not
+change it when I update the system.
+#+name: state-version
+#+begin_src nix
+system.stateVersion = "25.11";
+#+end_src
+
+** Options
+The set src_nix{mySystem} holds the options of my own modules. Each
+block below matches a group of modules.
+
+*** Containers
+The option =podman.enable= tells the module to install Podman and not
+Docker. Podman then also provides the =docker= command and the Docker
+socket, so tools that expect Docker still work. The module also
+removes unused images and containers on its own.
+#+name: my-system-dev
+#+begin_src nix
+dev.docker = {
+  podman.enable = true;
+  autoprune.enable = true;
+};
+#+end_src
+
+*** Keymap
+The keyboard layout is BÉPO, a French layout.
+#+name: my-system-keymap
+#+begin_src nix
+misc.keymap = "fr-bepo";
+#+end_src
+
+*** Networking
+The host name is =pinetab2=. The host ID is an eight-digit hexadecimal
+number.
+
+The option =wifi.disablePowersave= turns off the power saving of the
+WiFi. It exists for this tablet. With the WiFi chip of the PineTab 2,
+the =bes2600=, power saving can cause stability issues.
+#+name: my-system-networking
+#+begin_src nix
+networking = {
+  hostname = "pinetab2";
+  id = "99a11b15";
+  wifi.disablePowersave = true;
+};
+#+end_src
+
+*** Nix
+The garbage collector of Nix runs automatically. The tablet also
+enables =nix-ld=, which lets programs that Nix did not build run on this
+system.
+#+name: my-system-packages
+#+begin_src nix
+packages.nix = {
+  gc.automatic = true;
+  nix-ld.enable = true;
+};
+#+end_src
+
+*** Users
+I disable the password of =root=, as I do on every host. See [[file:../../users/root.org][Root]].
+#+name: my-system-users
+#+begin_src nix
+users.root.disablePassword = true;
+#+end_src
+
+** Secrets
+The secret =extraHosts= comes from =sops-nix=. My user owns it, the group
+of root can read it, and nobody else can.
+#+name: sops-extra-hosts
+#+begin_src nix
+sops.secrets.extraHosts = {
+  inherit (config.users.users.root) group;
+  owner = config.users.users.phundrak.name;
+  mode = "0440";
+};
+#+end_src
+
+** The GNOME Variant
+The base module does not decide the desktop of the tablet. A variant
+module does, and the one that I use is =pinetab2-gnome=. It fixes the
+orientation of the screen under GNOME, and it installs a few GNOME
+extensions. This module tangles into its own file, =gnome.nix=. Here’s
+its skeleton.
+#+begin_src nix :tangle gnome.nix
+{
+  flake.modules.nixos.pinetab2-gnome = {
+    pkgs,
+    config,
+    ...
+  }: {
+    <<udev-rotation>>
+    <<landscape-service>>
+    <<gnome-extensions>>
+  };
+}
+#+end_src
+
+*** Screen Rotation
+The tablet has a tilt sensor, and GNOME uses it to rotate the screen.
+The rotation is wrong out of the box. The comment in the code explains
+it: GNOME expects =normal= to be the normal orientation of the display
+panel, but =mutter=, its compositor, configures the panel with a
+rotation of 90 degrees. Until this is fixed properly, the module
+compensates with =gdctl=, the display control tool of GNOME. The [[https://github.com/systemd/systemd/pull/35304#issuecomment-3855146191][systemd
+pull request]] in the comment has the details.
+
+Two udev settings do the first part of the work:
+- The hardware database entry gives a mount matrix to the
+  accelerometer, the =sc7a20=. This matrix tells the system how the
+  sensor sits inside the tablet.
+- The udev rule watches for a USB device with the vendor ID =1018= and
+  the product ID =1006=. When this device appears, systemd starts the
+  service =landscape.service=.
+#+name: udev-rotation
+#+begin_src nix
+services.udev = {
+  extraHwdb = ''
+    sensor:modalias:*sc7a20:*
+      ACCEL_MOUNT_MATRIX=1, 0, 0; 0, 0, 1; 0, 1, 0
+  '';
+  extraRules = ''
+    ACTION=="add", SUBSYSTEM=="usb", ATTRS{idVendor}=="1018", ATTRS{idProduct}=="1006", ENV{SYSTEMD_WANTS}+="landscape.service", TAG+="systemd"
+  '';
+};
+#+end_src
+
+*** The Landscape Service
+The service =landscape= runs =gdctl= once. The command sets the monitor
+=DSI-1=, the screen of the tablet, as the primary monitor, and it sets
+its transform to =normal=. This puts the screen back in landscape
+orientation.
+
+The service runs as my user, because =gdctl= talks to my session. For
+this reason, the service also sets the address of my session bus from
+my user ID.
+#+name: landscape-service
+#+begin_src nix
+systemd.services.landscape = {
+  script = ''
+    ${pkgs.mutter}/bin/gdctl set --logical-monitor --primary --monitor=DSI-1 --transform normal
+  '';
+  serviceConfig.User = "phundrak";
+  serviceConfig.Type = "oneshot";
+  environment = {
+    "DBUS_SESSION_BUS_ADDRESS" = "unix:path=/run/user/${toString config.users.users."phundrak".uid}/bus";
+  };
+};
+#+end_src
+
+*** GNOME Extensions
+The variant installs five GNOME extensions system-wide:
+- =arc-menu= is an application menu;
+- =dash-to-dock= is a dock;
+- =dash-to-panel= merges the top bar and the dock into one panel;
+- =gjs-osk= is an on-screen keyboard, which a tablet needs;
+- =one-window-wonderland= is an extension for windows.
+#+name: gnome-extensions
+#+begin_src nix
+environment.systemPackages = with pkgs; [
+  gnomeExtensions.arc-menu
+  gnomeExtensions.dash-to-dock
+  gnomeExtensions.dash-to-panel
+  gnomeExtensions.gjs-osk
+  gnomeExtensions.one-window-wonderland
+];
+#+end_src

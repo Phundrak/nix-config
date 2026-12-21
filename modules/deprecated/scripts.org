@@ -1,5 +1,5 @@
 #+TITLE: Custom Scripts
-#+setupfile: headers
+#+setupfile: ../headers
 #+PROPERTY: header-args :exports code
 #+PROPERTY: header-args:emacs-lisp :exports none :tangle no
 
@@ -18,19 +18,19 @@ rewriting every time the autostart part of my configuration. As you can every
 instance will be launched asynchronously, and only if there is no other instance
 of said command running.
 #+NAME: autostart-table
-| Command              | Arguments                                | Run once? |
-|----------------------+------------------------------------------+-----------|
+| Command                | Arguments                                  | Run once? |
+|------------------------+--------------------------------------------+-----------|
 | ~pactl~                | ~load-module module-switch-on-connect~     |           |
 | ~mpc~                  | ~stop~                                     | no        |
 | ~xrdb~                 | ~-merge "$XDG_CONFIG_HOME"/X11/Xresources~ | no        |
-| ~picom~                |                                          | yes       |
+| ~picom~                |                                            | yes       |
 | ~numlockx~             | ~on~                                       | yes       |
-| ~xfce-polkit~          |                                          | yes       |
-| ~nm-applet~            |                                          | yes       |
+| ~xfce-polkit~          |                                            | yes       |
+| ~nm-applet~            |                                            | yes       |
 | ~xwallpaper~           | ~--zoom "$(cat "$HOME"/.cache/wallpaper)"~ | no        |
 | ~xss-lock~             | ~plock~                                    | yes       |
-| ~/usr/lib/kdeconnectd~ |                                          | yes       |
-| ~dunst~                |                                          | yes       |
+| ~/usr/lib/kdeconnectd~ |                                            | yes       |
+| ~dunst~                |                                            | yes       |
 
 #+NAME: autostart-gen
 #+header: :wrap "src bash :exports code"

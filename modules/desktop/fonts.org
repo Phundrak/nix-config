@@ -34,8 +34,8 @@ languages, and I like seeing actual characters rather than square
 boxes. Here’s the list of all my additional fonts.
 
 #+name: additional-font-tbl
-| Font Name              | Why                                         |
-|------------------------+---------------------------------------------|
+| Font Name                | Why                                         |
+|--------------------------+---------------------------------------------|
 | =noto-fonts=             | Good Unicode coverage                       |
 | =noto-fonts-cjk-sans=    | Additional support for East Asian languages |
 | =noto-fonts-color-emoji= | Support for emojis                          |

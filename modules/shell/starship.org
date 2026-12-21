@@ -1,0 +1,159 @@
+#+title: Starship
+#+setupfile: ../headers
+
+* Starship
+[[https://starship.rs/][Starship]] is the prompt of all my shells. It is written in Rust and
+works with Bash, Fish, and ZSH, so my prompt looks the same in each of
+them. The [[file:index.org][shell module]] imports this module, so I do not need to enable
+it in each shell.
+
+This module is a home-manager module. It configures Starship through
+src_nix{programs.starship}. Here’s the skeleton of the module.
+#+begin_src nix :tangle yes
+{
+  flake.modules.homeManager.starship = {
+    lib,
+    config,
+    ...
+  }: {
+    programs.starship = {
+      <<basic-options>>
+      settings = lib.mkIf config.programs.jujutsu.enable {
+        <<disable-git-modules>>
+        <<custom-modules>>
+      };
+    };
+  };
+}
+#+end_src
+
+** Basic Options
+Let me set two basic options here.
+- src_nix{enable} installs Starship and loads it in each shell that
+  home-manager configures.
+- src_nix{enableTransience} makes the prompt transient. After I run a
+  command, Starship replaces the full prompt of this command with a
+  shorter one. This way, my terminal history stays clean.
+
+#+name: basic-options
+#+begin_src nix
+enable = true;
+enableTransience = true;
+#+end_src
+
+** Jujutsu Support
+By default, Starship shows the state of a Git repository. A
+repository of Jujutsu is also a Git repository, but the Git state is
+not what I want to see there. I want the state of the Jujutsu change.
+
+The =settings= below only apply if Jujutsu is enabled. I follow the
+[[https://github.com/jj-vcs/jj/wiki/Starship][Jujutsu wiki]] for this. The idea has two parts:
+1. I disable the Git modules of Starship.
+2. I define them again as custom modules that only appear outside a
+   Jujutsu repository, and I add a custom module for Jujutsu.
+
+*** Disabling the Git Modules
+These four modules show the status, the commit, the metrics, and the
+branch of a Git repository. I disable them here, so the custom
+modules in the next section can replace them.
+#+name: disable-git-modules
+#+begin_src nix
+# Disabling these so they can be enabled conditionally
+# See https://github.com/jj-vcs/jj/wiki/Starship
+git_status.disabled = true;
+git_commit.disabled = true;
+git_metrics.disabled = true;
+git_branch.disabled = true;
+#+end_src
+
+*** Custom Modules
+A custom module of Starship runs a command and shows its output. It
+appears only if the command in =when= succeeds. Three values are the
+same for all the Git replacements, so I define them once in a
+src_nix{let} block and inherit them.
+- src_nix{when} is a command. The module appears only if this command
+  succeeds. Here, it succeeds outside a Jujutsu repository.
+- src_nix{description} explains the module.
+- src_nix{style} is empty, because the command already outputs colors.
+#+name: custom-modules
+#+begin_src nix
+custom = let
+  when = "! jj root --ignore-working-copy";
+  description = "Only show if we’re not in a jj repository";
+  style = "";
+in {
+  <<git-replacements>>
+  <<jj-module>>
+};
+#+end_src
+
+**** Git Modules Outside Jujutsu
+Each of the four custom modules calls the matching Starship module
+with the command =starship module=. Because of =when=, they show the
+same information as before, but only outside a Jujutsu repository.
+#+name: git-replacements
+#+begin_src nix
+git_status = {
+  inherit when description style;
+  command = "starship module git_status";
+};
+git_commit = {
+  inherit when description style;
+  command = "starship module git_commit";
+};
+git_metrics = {
+  inherit when description style;
+  command = "starship module git_metrics";
+};
+git_branch = {
+  inherit when description style;
+  command = "starship module git_branch";
+};
+#+end_src
+
+**** The Jujutsu Module
+This module appears in any directory that contains a =.jj= folder. It
+runs =jj log= for the current change and formats it with a template.
+The option =--ignore-working-copy= makes the command faster, because
+Jujutsu does not update the working copy first.
+
+The template shows these elements, separated by a space:
+- the shortest unique prefix of the change ID, at least four
+  characters long;
+- the bookmarks of the change;
+- a vertical bar;
+- an emoji for each special state: 💥 for a conflict, 🚧 for a
+  divergent change, 👻 for a hidden change, and 🔒 for an immutable
+  change;
+- =(empty)= in bold green if the change has no modification;
+- the first line of the description in bold green, cut after 29
+  characters. If the change has no description, the template shows
+  =(no description set)=.
+#+name: jj-module
+#+begin_src nix
+jj = {
+  description = "The current jj status";
+  detect_folders = [".jj"];
+  symbol = "🥋 ";
+  command = ''
+    jj log --revisions @ --no-graph --ignore-working-copy --color always --limit 1 --template '
+      separate(" ",
+        change_id.shortest(4),
+        bookmarks,
+        "|",
+        concat(
+          if(conflict, "💥"),
+          if(divergent, "🚧"),
+          if(hidden, "👻"),
+          if(immutable, "🔒"),
+        ),
+        raw_escape_sequence("\x1b[1;32m") ++ if(empty, "(empty)"),
+        raw_escape_sequence("\x1b[1;32m") ++ coalesce(
+          truncate_end(29, description.first_line(), "…"),
+          "(no description set)",
+        ) ++ raw_escape_sequence("\x1b[0m"),
+        )
+    '
+  '';
+};
+#+end_src

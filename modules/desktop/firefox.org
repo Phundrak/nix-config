@@ -1,0 +1,224 @@
+#+title: Firefox
+#+setupfile: ../headers
+
+* Firefox
+My browser of choice is Firefox, which I prefer to any Chrome-based
+browser. In fact, most of the time, I use [[https://zen-browser.app/][Zen]], a fork of Firefox,
+though I leave the door open to switch back to Firefox if needed on my
+systems.
+
+There is only one module here, for =homeManager=, and none system-wide.
+#+begin_src nix :tangle yes
+{inputs, ...}: {
+  <<flake-input>>
+
+  flake.modules.homeManager.firefox = {
+    config,
+    lib,
+    pkgs,
+    ...
+  }:
+    with lib; let
+      cfg = config.home.desktop.firefox;
+      inherit (pkgs.stdenv.hostPlatform) system;
+      <<zen-package>>
+      <<tridactyl-settings-to-lines>>
+    in {
+      <<options>>
+
+      <<config>>
+    };
+}
+#+end_src
+
+** Flake Input for Zen
+First, I’m declaring the Flake input for the Zen browser, as Zen is
+not in =nixpkgs=.
+
+#+name: flake-input
+#+begin_src nix
+flake-file.inputs.zen-browser = {
+  url = "github:0xc000022070/zen-browser-flake";
+  inputs.nixpkgs.follows = "nixpkgs";
+};
+#+end_src
+
+Now, Zen’s package is available as
+src_nix{inputs.zen-browser.packages.${system}.default}. I bind it to a
+variable called =zen=, so the rest of the module can use a short name.
+#+name: zen-package
+#+begin_src nix
+zen = inputs.zen-browser.packages.${system}.default;
+#+end_src
+
+** Options Declarations
+This module offers two options: whether to use Zen, and the [[https://github.com/tridactyl/tridactyl][tridactyl]]
+configuration.
+
+#+name: options
+#+begin_src nix
+options.home.desktop.firefox = {
+  <<options-use-zen>>
+  <<options-tridactyl>>
+};
+#+end_src
+
+The former is really easy to declare, a simple src_nix{mkEnableOption}
+does the job quite well.
+#+name: options-use-zen
+#+begin_src nix
+useZen = mkEnableOption "use Zen instead of Firefox";
+#+end_src
+
+The latter requires some more work.
+#+name: options-tridactyl
+#+begin_src nix
+tridactyl = {
+  <<options-tridactyl-enable>>
+  <<options-tridactyl-preconfig>>
+  <<options-tridactyl-config>>
+  <<options-tridactyl-extra-config>>
+};
+#+end_src
+
+First, let’s declare whether to enable tridactyl.
+#+name: options-tridactyl-enable
+#+begin_src nix
+enable = mkEnableOption "enable Tridactyl";
+#+end_src
+
+Now, let’s declare the =preConfig= option, which allows users to set
+lines that come before the config declared as Nix expressions.
+#+name: options-tridactyl-preconfig
+#+begin_src nix
+preConfig = mkOption {
+  description = "Lines to add to the beginning of tridactylrc";
+  type = types.lines;
+  default = "";
+};
+#+end_src
+
+Now, we can declare the config itself. This is what allows us to write the Tridactyl config as Nix expressions rather than raw config lines in a string.
+#+name: options-tridactyl-config
+#+begin_src nix
+config = mkOption {
+  type = with types;
+    attrsOf (oneOf [
+      int
+      str
+      bool
+    ]);
+  description = "Tridactyl settings (converted to 'set key value' lines)";
+  default = {};
+  example = {
+    smoothscroll = true;
+    history = 1000;
+  };
+};
+#+end_src
+
+Finally, let’s declare an option for the extra lines. It holds
+everything that a Nix attribute set cannot express well, like
+keybindings and autocommands. These lines come last in the file.
+#+name: options-tridactyl-extra-config
+#+begin_src nix
+extraConfig = mkOption {
+  description = "Extra lines to add to tridactylrc (for bindings, autocmds, etc)";
+  type = types.lines;
+  default = "";
+};
+#+end_src
+
+** Converting Settings to Lines
+Tridactyl reads its settings from a file named =tridactylrc=, with one
+=set name value= line for each setting. The function
+src_nix{settingsToLines} builds these lines from an attribute set. For
+each attribute, it writes the name and the value as text, and it joins
+the lines with newlines.
+
+Booleans need special care. In Nix, src_nix{toString} turns =true=
+into =1= and =false= into an empty string, and Tridactyl expects the
+words =true= and =false=. The helper src_nix{valueToString} uses
+src_nix{boolToString} for booleans, and src_nix{toString} for
+everything else.
+#+name: tridactyl-settings-to-lines
+#+begin_src nix
+settingsToLines = settings: let
+  valueToString = value:
+    if isBool value
+    then boolToString value
+    else toString value;
+in
+  concatStringsSep "\n" (mapAttrsToList (name: value: "set ${name} ${valueToString value}") settings);
+#+end_src
+
+** Configuration
+The configuration has three parts.
+#+name: config
+#+begin_src nix
+config = {
+  <<config-wayland>>
+  <<config-firefox>>
+  <<config-tridactyl>>
+};
+#+end_src
+
+*** Wayland
+My desktop runs on Wayland, so I tell the browser to use it. The
+variable =MOZ_ENABLE_WAYLAND= makes Firefox and its forks run as native
+Wayland applications and not through XWayland.
+#+name: config-wayland
+#+begin_src nix
+home.sessionVariables.MOZ_ENABLE_WAYLAND = "1";
+#+end_src
+
+*** The Browser
+Home-manager installs the browser through src_nix{programs.firefox}.
+The package depends on the option src_nix{useZen}. If it is on, the
+package is Zen. If not, it is Firefox from =nixpkgs=.
+
+When Tridactyl is on, the module also installs its native messaging
+host. This small program lets the extension talk to the system outside
+the browser, for example to read the configuration file. The option
+src_nix{configPath} puts the profile directory in =.mozilla/firefox=.
+#+name: config-firefox
+#+begin_src nix
+programs.firefox = {
+  enable = true;
+  package =
+    if cfg.useZen
+    then zen
+    else pkgs.firefox;
+  nativeMessagingHosts = lists.optional cfg.tridactyl.enable pkgs.tridactyl-native;
+  configPath = ".mozilla/firefox";
+};
+#+end_src
+
+*** The Tridactyl Configuration File
+If Tridactyl is on, the module writes =tridactylrc= in the Tridactyl
+directory of my XDG configuration. The file has three parts, in this
+order:
+1. the lines of src_nix{preConfig};
+2. the settings, converted to lines with src_nix{settingsToLines};
+3. the lines of src_nix{extraConfig}.
+
+The module adds the setting =browser= to the second part. Its value is
+=zen= if I use Zen, and =firefox= if not. This way, Tridactyl knows
+which browser it runs in. Empty parts are dropped, so the file has no
+blank gap.
+#+name: config-tridactyl
+#+begin_src nix
+xdg.configFile."tridactyl/tridactylrc" = mkIf cfg.tridactyl.enable {
+  text = concatStringsSep "\n" (filter (s: s != "") [
+    cfg.tridactyl.preConfig
+    (settingsToLines (cfg.tridactyl.config
+      // {
+        browser =
+          if cfg.useZen
+          then "zen"
+          else "firefox";
+      }))
+    cfg.tridactyl.extraConfig
+  ]);
+};
+#+end_src

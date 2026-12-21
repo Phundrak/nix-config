@@ -33,8 +33,8 @@ syntaxHighlight = true;
 A handful of =nanorc= settings make it behave a bit more like a modern
 editor.
 #+name: nanorc-settings
-| Setting     | Why                                                               |
-|-------------+-------------------------------------------------------------------|
+| Setting       | Why                                                               |
+|---------------+-------------------------------------------------------------------|
 | =tabsize 2=   | Two spaces per tab, matching how I indent code                    |
 | =autoindent=  | Keep a new line at the same indentation as the one above it       |
 | =atblanks=    | Let soft-wrapped lines indent to match the line above, blanks too |

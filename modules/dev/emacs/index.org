@@ -3,6 +3,7 @@
 #+property: header-args:emacs-lisp+  :mkdirp yes :lexical t :exports code
 #+property: header-args:emacs-lisp+ :tangle ~/.config/emacs/init.el
 #+property: header-args:emacs-lisp+ :mkdirp yes :noweb no-export
+#+property: header-args:nix :exports code :tangle no :noweb no-export
 
 #+begin_src emacs-lisp :exports none
 ;;; -*- lexical-binding: t -*-
@@ -10,7 +11,7 @@
 
 * Emacs Configuration
 
-#+html: <ImgFigure src="/img/emacs.svg">Emacs Screenshot</ImgFigure>
+#+html: <ImgFigure src="/img/emacs/emacs.svg">Emacs Screenshot</ImgFigure>
 
 ** Introduction
 After a couple of years using Spacemacs and a failed attempt at
@@ -33,7 +34,7 @@ general-purpose programming language. Therefore, if you want to do
 something in Emacs, with enough Elisp you can do it --- if it’s not in
 Emacs already, that is.
 
-#+html: <ImgFigure src="/img/emacs.svg" alt="XKCD n°378: Real Programmers">Dammit Emacs…</ImgFigure>
+#+html: <ImgFigure src="/img/emacs/real_programmers.png" alt="XKCD n°378: Real Programmers">Dammit Emacs…</ImgFigure>
 
 ** A Warning Before You Proceed
 :PROPERTIES:
@@ -79,11 +80,182 @@ block.
 (message "Hello World!")
 #+end_src
 
+** Installing Emacs with Nix
+Before configuring Emacs, I need to install it. This is the job of the
+=homeManager.emacs= module, which the =dev= bundle imports. Most of my
+packages are handled by [[file:package-manager.org][my package manager]], but some of them need Nix:
+they either need to be compiled, or they come with another program.
+The module also runs Emacs as a service, so my editor is ready when I
+need it. Here’s the skeleton of the module.
+#+begin_src nix :tangle emacs.nix
+{
+  flake.modules.homeManager.emacs = {
+    pkgs,
+    lib,
+    ...
+  }:
+    with lib; let
+      <<package>>
+    in {
+      <<packages>>
+      <<programs-emacs>>
+      <<service-emacs>>
+      <<desktop-mu4e>>
+      <<desktop-org-protocol>>
+    };
+}
+#+end_src
+
+*** The Emacs Package
+=emacsWithPackages= builds an Emacs which already contains the packages
+I give it. I only list four of them here:
+- =mu4e= is my email client. It comes with =mu=, so it is better to get
+  both from the same place.
+- =pdf-tools= needs a program compiled for it, which Nix does for me.
+- =tree-sitter= and =tree-sitter-langs= are the base of syntax
+  highlighting through tree-sitter.
+#+name: package
+#+begin_src nix
+package = with pkgs; ((emacsPackagesFor emacs).emacsWithPackages (
+  epkgs:
+    with epkgs; [
+      mu4e
+      pdf-tools
+      tree-sitter
+      tree-sitter-langs
+      <<treesit-grammars>>
+    ]
+));
+#+end_src
+
+Tree-sitter also needs a grammar for each language. Compiling them
+myself would be painful, so Nix provides the ones I use: the
+languages I program in, the markup and configuration languages I edit,
+and a few smaller ones, such as comments, Jujutsu templates, and Typst.
+#+name: treesit-grammars
+#+begin_src nix
+(treesit-grammars.with-grammars (grammar:
+  with grammar; [
+    tree-sitter-bash
+    tree-sitter-comment
+    tree-sitter-c
+    tree-sitter-cpp
+    tree-sitter-css
+    tree-sitter-csv
+    tree-sitter-dockerfile
+    tree-sitter-dot
+    tree-sitter-fish
+    tree-sitter-go
+    tree-sitter-http
+    tree-sitter-java
+    tree-sitter-javascript
+    tree-sitter-jjtemplate
+    tree-sitter-jsdoc
+    tree-sitter-json
+    tree-sitter-json5
+    tree-sitter-just
+    tree-sitter-markdown
+    tree-sitter-markdown-inline
+    tree-sitter-nix
+    tree-sitter-rust
+    tree-sitter-rust-format-args
+    tree-sitter-scss
+    tree-sitter-sql
+    tree-sitter-toml
+    tree-sitter-tsx
+    tree-sitter-typescript
+    tree-sitter-typst
+    tree-sitter-vue
+    tree-sitter-yaml
+  ]))
+#+end_src
+
+*** Extra Packages
+Two more packages, which are not Emacs packages. =emacs-all-the-icons-fonts=
+provides the icon fonts that the icons in Emacs need.
+=emacs-lsp-booster= sits between Emacs and the language servers, and
+makes them faster.
+#+name: packages
+#+begin_src nix
+home.packages = with pkgs; [
+  emacs-all-the-icons-fonts
+  emacs-lsp-booster
+];
+#+end_src
+
+*** Enabling Emacs
+Then, we enable Emacs with the package we built above.
+#+name: programs-emacs
+#+begin_src nix
+programs.emacs = {
+  enable = true;
+  inherit package;
+};
+#+end_src
+
+*** The Emacs Server
+I use Emacs as a server. It starts with my graphical session, and I
+connect to it with =emacsclient=. This way, opening a file is instant,
+and all my buffers stay open between two sessions. It is also my
+default editor.
+
+The client creates a new frame (=-c=). If no server is running, the
+=-a= option starts Emacs instead.
+#+name: service-emacs
+#+begin_src nix
+services.emacs = {
+  enable = true;
+  inherit package;
+  defaultEditor = true;
+  startWithUserSession = "graphical";
+  client = {
+    enable = true;
+    arguments = ["-c" "-a" "${package}/bin/emacs"];
+  };
+};
+#+end_src
+
+*** Desktop Entries
+Some programs open a link and expect another program to handle it.
+I declare two desktop entries for that. Both are hidden from my
+application launcher, as I never start them by hand.
+
+The first one handles =mailto:= links. When I click an email address, it
+opens a new message in mu4e.
+#+name: desktop-mu4e
+#+begin_src nix
+xdg.desktopEntries.mu4e = {
+  name = "mu4e";
+  genericName = "mu4e";
+  comment = "Maildir Utils for Emacs";
+  mimeType = ["x-scheme-handler/mailto"];
+  noDisplay = true;
+  exec = "${package}/bin/emacsclient -c -n -a ${package}/bin/emacs -e \"(browse-url-mail \\\"\\$*\\\")\"";
+  terminal = false;
+  categories = ["Network" "Email" "TextEditor" "Utility"];
+};
+#+end_src
+
+The second one handles =org-protocol:= links. This protocol lets my web
+browser send a page or a selection to Org mode, for instance to
+capture it as a note.
+#+name: desktop-org-protocol
+#+begin_src nix
+xdg.desktopEntries.org-protocol = {
+  name = "org-protocol";
+  exec = "${package}/bin/emacsclient -c -n -a ${package}/bin/emacs %u";
+  terminal = false;
+  noDisplay = true;
+  categories = ["System"];
+  mimeType = ["x-scheme-handler/org-protocol"];
+};
+#+end_src
+
 ** Loading All Configuration Modules
 
 #+name: emacs-modules
-| Module Name            | Config Page                      |
-|------------------------+----------------------------------|
+| Module Name              | Config Page                      |
+|--------------------------+----------------------------------|
 | =basic-config.el=        | [[file:./basic-config.org][Basic Configuration]]              |
 | =custom-elisp.el=        | [[file:./custom-elisp.org][Custom Elisp]]                     |
 | =package-manager.el=     | [[file:./package-manager.org][Package Manager]]                  |

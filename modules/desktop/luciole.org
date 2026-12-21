@@ -1,4 +1,4 @@
-#+title: Luciole - File Manager
+#+title: Luciole File Manager
 #+setupfile: ../headers
 #+property: header-args:conf :noweb yes :tangle no :exports code
 

@@ -1,0 +1,45 @@
+#+title: Droidloom
+#+setupfile: ../headers
+
+* Droidloom
+[[https://github.com/denialwm/droidloom][Droidloom]] is an alternative to Waydroid, which seems to be a tad nicer
+and better suited for my needs.
+#+begin_src nix :tangle yes
+{inputs, ...}: {
+  <<input>>
+
+  flake.modules.nixos.droidloom = {
+    <<import>>
+    <<activate>>
+  };
+}
+#+end_src
+
+** Input
+The developers of Droidloom provide a Nix flake input, we’ll use that.
+#+name: input
+#+begin_src nix
+flake-file.inputs.droidloom.url = "github:denialwm/droidloom/nixos";
+#+end_src
+
+** Activating Droidloom
+We now need to import the NixOS module provided by the input to make
+src_nix{programs.droidloom} available.
+#+name: import
+#+begin_src nix
+imports = [inputs.droidloom.nixosModules.default];
+#+end_src
+
+Now, all that’s left to do is to enable the program itself.
+#+name: activate
+#+begin_src nix
+programs.droidloom = {
+  enable = true;
+  gapps = true;
+};
+#+end_src
+
+The =gapps= option enables Google’s apps, such as the Play Store.
+
+Unfortunately, I cannot install it on my X220. Its CPU is too old and
+lacks some instructions Android relies on, such as =movbe= and =rdrand=.

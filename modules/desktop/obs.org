@@ -1,0 +1,43 @@
+#+title: OBS Studio
+#+setupfile: ../headers
+
+* OBS Studio
+OBS Studio is the software I use to record my screen and to stream
+when I remember my password once in a while. Its configuration is
+short, as most of it happens in its interface. What I declare here is
+the list of plugins. Here’s the skeleton of the =homeManager.obs=
+module.
+#+begin_src nix :tangle yes
+{
+  flake.modules.homeManager.obs = {pkgs, ...}: {
+    programs.obs-studio = {
+      enable = true;
+      plugins = with pkgs.obs-studio-plugins; [
+        <<plugins()>>
+      ];
+    };
+  };
+}
+#+end_src
+
+** Plugins
+Home-manager installs the plugins with OBS, so I find them in the
+interface right away. Here is what each one does:
+#+name: plugins-tbl
+| Plugin                       | What it does                                                                         |
+|------------------------------+--------------------------------------------------------------------------------------|
+| =input-overlay=              | shows my keyboard, mouse, or gamepad inputs on the screen.                           |
+| =obs-backgroundremoval=      | removes the background of my camera without a green screen.                          |
+| =obs-markdown=               | displays text written in Markdown.                                                   |
+| =obs-mute-filter=            | adds a filter to mute a source.                                                      |
+| =obs-pipewire-audio-capture= | captures the audio of one application through PipeWire, instead of the whole system. |
+| =obs-scale-to-sound=         | changes the size of a source depending on the volume of a sound.                     |
+| =obs-source-clone=           | displays the same source several times, without capturing it again.                  |
+| =obs-source-record=          | records a single source in its own file.                                             |
+| =obs-tuna=                   | displays the song I’m listening to.                                                  |
+
+#+name: plugins
+#+begin_src emacs-lisp :exports none :var pkgs=plugins-tbl :cache yes
+(mapconcat (lambda (line) (s-replace "=" "" (car line)))
+           pkgs "\n")
+#+end_src

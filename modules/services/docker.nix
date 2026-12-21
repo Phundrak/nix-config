@@ -7,10 +7,8 @@
   }:
     with lib; let
       cfg = config.mySystem.dev.docker;
-      containerGroups = ["docker"] ++ lists.optional cfg.podman.enable "podman";
     in {
       options.mySystem.dev.docker = {
-        enable = mkEnableOption "Enable Docker";
         podman.enable = mkEnableOption "Enable Podman rather than Docker";
         nvidia.enable = mkEnableOption "Activate Nvidia support";
         autoprune.enable = mkEnableOption "Enable autoprune";
@@ -21,15 +19,9 @@
         };
       };
 
-      config = mkIf cfg.enable {
-        users.users = {
-          phundrak = mkIf config.mySystem.users.phundrak.enable {
-            extraGroups = containerGroups;
-          };
-          creug = mkIf config.mySystem.users.creug.enable {
-            extraGroups = containerGroups;
-          };
-        };
+      config = {
+        users.users.phundrak.extraGroups = ["docker"] ++ lists.optional cfg.podman.enable "podman";
+
         environment.systemPackages = with pkgs;
           [
             dive # A tool for exploring each layer in a docker image
@@ -50,9 +42,9 @@
           };
           podman = mkIf cfg.podman.enable {
             enable = true;
-            dockerCompat = cfg.enable;
+            dockerCompat = true;
             enableNvidia = cfg.nvidia.enable;
-            dockerSocket.enable = cfg.enable;
+            dockerSocket.enable = true;
             autoPrune.enable = cfg.autoprune.enable;
           };
         };

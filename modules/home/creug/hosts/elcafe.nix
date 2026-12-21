@@ -1,7 +1,7 @@
 {config, ...}: let
   m = config.flake.modules.homeManager;
 in {
-  flake.modules.homeManager."creug-elcafe" = {...}: {
+  flake.modules.homeManager."creug-elcafe" = {
     imports = [m.creug];
 
     home = {

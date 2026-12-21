@@ -46,8 +46,8 @@ hardware.amdgpu = {
 Some software expect some packages to be installed by default, such as
 rocblas or Hipblas. Here are these packages.
 #+name: amd-packages
-| Package Name         | Description                                                         |
-|----------------------+---------------------------------------------------------------------|
+| Package Name           | Description                                                         |
+|------------------------+---------------------------------------------------------------------|
 | =mesa=                 | Mesa drivers for AMD GPUs                                           |
 | =rocmPackages.clr=     | Common Language Runtime for ROCm                                    |
 | =rocmPackages.clr.icd= | ROCm ICD for OpenCL                                                 |

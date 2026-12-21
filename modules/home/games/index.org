@@ -1,0 +1,15 @@
+#+title: Games
+#+setupfile: ../../headers
+
+* Games
+This directory holds my gaming setup on the home-manager side. Its
+modules are small, and a user only enables them on machines where I
+play.
+
+The pages are:
+- [[file:packages.org][Game Launchers]] lists the games I play and the launchers I use, other
+  than Steam.
+- [[file:mangohud.org][MangoHud]] enables the overlay that shows my FPS and the load of my
+  hardware.
+
+Steam itself is a system module, so it is in the [[file:../../packages/steam.org][packages directory]].

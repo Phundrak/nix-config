@@ -1,0 +1,51 @@
+#+title: Desktop
+#+setupfile: ../headers
+
+* Desktop
+This directory holds my desktop environment. It covers both the system
+side (display servers, fonts, Android emulation) and the applications
+I use every day.
+
+The main pages are:
+- [[file:sway.org][Sway]] is my window manager.
+- [[file:noctalia.org][Noctalia]] is the shell that runs on top of it.
+- [[file:gnome.org][GNOME]] is a fallback desktop, also used on my tablet.
+- [[file:xserver.org][Xserver]] is for the rare program that needs X11.
+- [[file:kitty.org][Kitty]] is my terminal emulator.
+- [[file:firefox.org][Firefox]] is my web browser.
+- [[file:fonts.org][Fonts]] declares the fonts I install.
+- [[file:wlsunset.org][wlsunset]] adjusts the screen’s colour temperature through the day.
+- [[file:kdeconnect.org][KDE Connect]] links my computer to my phone.
+- [[file:waydroid.org][Waydroid]] runs Android applications, as well as [[file:droidloom.org][Droidloom]] .
+- [[file:luciole.org][Luciole]] is my file manager.
+- [[file:obs.org][OBS Studio]] is what I use to record my screen and to stream.
+- [[file:spotify.org][Spotify]] is where I listen to music, themed to match my desktop.
+- [[file:rofi.org][Rofi]] is my application launcher, emoji picker, and calculator.
+- [[file:wl-kbptr.org][wl-kbptr]] lets me control the mouse pointer with my keyboard.
+- [[file:wlr-which-key.org][wlr-which-key]] shows a popup menu of my keybindings.
+- [[file:theme.org][Theme]] sets the GTK and Qt theme, the icons, and the cursor.
+
+** The Desktop Module
+Lastly, this page also declares the =homeManager.desktop= module. It is
+a bundle: importing it imports the modules I want on every machine
+with a desktop. A host doesn’t have to list them one by one.
+#+begin_src nix :tangle desktop.nix
+{config, ...}: let
+  m = config.flake.modules.homeManager;
+in {
+  flake.modules.homeManager.desktop = {
+    imports = [
+      m.sway
+      m.noctalia
+      m.kdeconnect
+      m.kitty
+      m.obs
+      m.rofi
+      m.spotify
+      m.theme
+      m.wl-kbptr
+      m.wlr-which-key
+    ];
+  };
+}
+#+end_src

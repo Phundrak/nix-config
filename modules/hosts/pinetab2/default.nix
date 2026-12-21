@@ -23,7 +23,6 @@ in {
 
     mySystem = {
       dev.docker = {
-        enable = true;
         podman.enable = true;
         autoprune.enable = true;
       };
@@ -37,14 +36,7 @@ in {
         gc.automatic = true;
         nix-ld.enable = true;
       };
-      services.ssh.enable = true;
-      users = {
-        root.disablePassword = true;
-        phundrak = {
-          enable = true;
-          trusted = true;
-        };
-      };
+      users.root.disablePassword = true;
     };
 
     sops.secrets.extraHosts = {

@@ -9,7 +9,11 @@
       cfg = config.mySystem.users.creug;
     in {
       options.mySystem.users.creug = {
-        enable = mkEnableOption "Enables user creug";
+        extraGroups = mkOption {
+          type = types.listOf types.str;
+          default = [];
+          example = ["docker"];
+        };
         sudo = mkEnableOption "Make the user a superuser";
         trusted = mkOption {
           description = "Mark the user as trusted by Nix";
@@ -19,12 +23,13 @@
       };
 
       config = {
-        users.users.creug = mkIf cfg.enable {
+        users.users.creug = {
           isNormalUser = true;
           description = "Greg";
           extraGroups =
-            ["networkmanager" "dialout" "games" "audio" "input"]
-            ++ lists.optional cfg.sudo "wheel";
+            ["networkmanager" "dialout" "input"]
+            ++ lists.optional cfg.sudo "wheel"
+            ++ cfg.extraGroups;
           shell = pkgs.zsh;
           openssh.authorizedKeys.keyFiles = lib.filesystem.listFilesRecursive ../home/creug/keys;
         };

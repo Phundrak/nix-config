@@ -8,7 +8,6 @@
       cfg = config.mySystem.services.ssh;
     in {
       options.mySystem.services.ssh = {
-        enable = mkEnableOption "Enables OpenSSH";
         allowedUsers = mkOption {
           type = types.listOf types.str;
           example = ["alice" "bob"];
@@ -24,8 +23,8 @@
           default = 22;
         };
       };
-      config.services.openssh = mkIf cfg.enable {
-        inherit (cfg) enable;
+      config.services.openssh = {
+        enable = true;
         ports = [cfg.port];
         settings = {
           AllowUsers = cfg.allowedUsers;

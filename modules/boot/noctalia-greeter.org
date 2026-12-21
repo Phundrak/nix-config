@@ -1,0 +1,77 @@
+#+title: Noctalia Greeter
+#+setupfile: ../headers
+
+* Noctalia Greeter
+The greeter is the screen where I log in, right after the boot. I use
+the one made for [[file:../desktop/noctalia.org][Noctalia]], so the login screen and my desktop look
+like they belong together. Here’s the skeleton of the
+=nixos.noctalia-greeter= module.
+#+begin_src nix :tangle yes
+{inputs, ...}: {
+  <<input>>
+  flake.modules.nixos.noctalia-greeter = {
+    <<import>>
+
+    services.displayManager = {
+      <<disable-gdm>>
+      noctalia-greeter = {
+        enable = true;
+        <<passwordless>>
+        <<settings>>
+      };
+    };
+  };
+}
+#+end_src
+
+** The Input
+The greeter lives in its own repository, so I declare it as an input
+of my flake. Its nixpkgs follows mine, to avoid downloading a second
+copy.
+#+name: input
+#+begin_src nix
+flake-file.inputs.noctalia-greeter = {
+  url = "github:noctalia-dev/noctalia-greeter";
+  inputs.nixpkgs.follows = "nixpkgs";
+};
+#+end_src
+
+Then, the module imports the NixOS module the repository provides.
+#+name: import
+#+begin_src nix
+imports = [inputs.noctalia-greeter.nixosModules.default];
+#+end_src
+
+** Display Manager
+Only one display manager can run at a time. GDM is the one most
+desktops pick by default, so I disable it explicitly. This way, the
+greeter is the only login screen.
+#+name: disable-gdm
+#+begin_src nix
+gdm.enable = false;
+#+end_src
+
+** Users
+To sync the theme from [[file:../desktop/noctalia.org][Noctalia]] to Noctalia Greeter, superuser
+priviledges are required. However, the =passwordless-sync-users= allows
+to declare which users can bypass priviledge escalation to do so.
+#+name: passwordless
+#+begin_src nix
+passwordless-sync-users = ["phundrak"];
+#+end_src
+
+** Settings
+The greeter has two settings. The cursor size is 24 pixels. The
+keyboard layout is French, with the BÉPO variant, as this is the
+layout I type with. This way, I can type my password with the same
+layout as the rest of my system.
+#+name: settings
+#+begin_src nix
+settings = {
+  cursor.size = 24;
+  keyboard = {
+    layout = "fr";
+    variant = "bepo";
+  };
+};
+#+end_src
