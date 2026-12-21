@@ -96,12 +96,13 @@
     }: {
       formatter = pkgs.alejandra;
       devShells.default = pkgs.mkShell {
-        buildInputs = [
-          pkgs.nh
-          pkgs.jujutsu
-          pkgs.git
-          pkgs.sops
+        buildInputs = with pkgs; [
+          nh
+          jujutsu
+          git
+          sops
           inputs.jj-cz.packages.${system}.default
+          pnpm
         ];
       };
     };
